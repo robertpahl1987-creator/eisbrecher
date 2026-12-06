@@ -23,10 +23,15 @@ Beide Apps lassen sich gleichzeitig installieren und aktualisieren sich selbst.
 4. Ausbauen: Bug, Motor, Laderaum, Greifarm, Fließband, Veredelung, Drohnen
 5. Neue Zonen: Packeis-Bucht → Gletscherfjord → Nordlicht-Meer → Mammut-Graben → Ewiges Eis (Boss: Wikingerschiff)
 
-Extras: Schneesturm-Events (doppelte Funde), Pinguine und Robben retten (⭐ für Schiffs-Skins), Drohnen verdienen auch offline.
+Extras: Ramm-Turbo ⚡, goldene Schollen mit Schätzen, tägliche Aufträge, Station ausbauen (Fabriken, Hafenkran, Großlager, Leuchtturm, Handelshaus),
+Personal (Kapitän mit Autopilot, Ingenieurin, Händler), Sammelalbum, Online-Rangliste, Musik und Geräusche, Tag-Nacht-Wechsel,
+Schneesturm-Events, Pinguine und Robben retten (⭐ für Schiffs-Skins), Drohnen verdienen auch offline.
+Zonen 6 und 7: Vulkaninsel und Versunkene Stadt.
 
 ## Technik
 
-- Spiel: `app/src/main/assets/index.html` (HTML5-Canvas, läuft auch im Browser – mit `?test=1` erscheint das Test-Menü)
+- Spiel: `app/src/main/assets/` – echtes 3D mit Three.js (`render3d.js`), Logik in `main.js`, Daten in `data.js`, Ton in `audio.js`
+  - Im Browser testen: Ordner per Webserver ausliefern und `index.html?test=1` öffnen (Test-Menü)
+- Rangliste: Supabase (Tabelle `eb_rangliste`, Funktionen `eb_submit` / `eb_top`)
 - Android-Hülle: WebView, zwei Produkt-Varianten `probe` und `spiel`
 - Build: GitHub Actions (`.github/workflows/build-apk.yml`) bei jedem Push auf `main`

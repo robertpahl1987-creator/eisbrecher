@@ -1,0 +1,119 @@
+// ================== Ton: Effekte, Musik, Motor, Wellen, Möwen ==================
+let AC = null, echoIn, master, sfxBus, musicBus, ambBus, engOsc, engOsc2, engGain, waveGain, noiseBuf;
+const opts = { sound: true, music: true };
+let musicTimer = null, nextNote = 0, step = 0, chordIx = 0, gullT = 8;
+
+export function setOpts(o) {
+  Object.assign(opts, o);
+  if (!AC) return;
+  sfxBus.gain.value = opts.sound ? 1 : 0;
+  ambBus.gain.value = opts.sound ? 1 : 0;
+  musicBus.gain.value = opts.music ? .55 : 0;
+}
+
+export function initAudio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination);
+    sfxBus = AC.createGain(); sfxBus.connect(master);
+    musicBus = AC.createGain(); musicBus.connect(master);
+    echoIn = AC.createDelay(); echoIn.delayTime.value = .36; const fb = AC.createGain(); fb.gain.value = .35; echoIn.connect(fb); fb.connect(echoIn); fb.connect(musicBus);
+    ambBus = AC.createGain(); ambBus.connect(master);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Motor: zwei tiefe, leicht verstimmte Sägezähne durch Tiefpass
+    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+    engGain = AC.createGain(); engGain.gain.value = 0; lp.connect(engGain); engGain.connect(ambBus);
+    engOsc = AC.createOscillator(); engOsc.type = "sawtooth"; engOsc.frequency.value = 48; engOsc.connect(lp); engOsc.start();
+    engOsc2 = AC.createOscillator(); engOsc2.type = "sawtooth"; engOsc2.frequency.value = 49.5; engOsc2.connect(lp); engOsc2.start();
+    // Meeresrauschen
+    const ws = AC.createBufferSource(); ws.buffer = noiseBuf; ws.loop = true;
+    const wf = AC.createBiquadFilter(); wf.type = "lowpass"; wf.frequency.value = 420;
+    waveGain = AC.createGain(); waveGain.gain.value = .05; ws.connect(wf); wf.connect(waveGain); waveGain.connect(ambBus); ws.start();
+    setOpts({});
+    musicTimer = setInterval(musicTick, 120);
+  }
+  if (AC.state === "suspended") AC.resume();
+}
+
+// pro Bild aufgerufen: Motor folgt dem Tempo, Wellen schwellen an und ab, Möwen bei Tag
+export function updateAmbient(dt, speed01, turbo, daylight, t) {
+  if (!AC) return;
+  const now = AC.currentTime;
+  engGain.gain.setTargetAtTime(.025 + speed01 * .07 + (turbo ? .05 : 0), now, .1);
+  engOsc.frequency.setTargetAtTime(44 + speed01 * 30 + (turbo ? 25 : 0), now, .15);
+  engOsc2.frequency.setTargetAtTime(45.5 + speed01 * 31 + (turbo ? 26 : 0), now, .15);
+  waveGain.gain.setTargetAtTime(.04 + Math.sin(t * .4) * .02, now, .5);
+  gullT -= dt;
+  if (gullT <= 0) { gullT = 7 + Math.random() * 14; if (daylight > .5 && opts.sound) gull(); }
+}
+
+function gull() {
+  const n = 2 + Math.floor(Math.random() * 3), t0 = AC.currentTime, pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  if (pan) { pan.pan.value = Math.random() * 1.6 - .8; pan.connect(ambBus); }
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * .32, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+    o.type = "sawtooth"; f.type = "bandpass"; f.frequency.value = 1900; f.Q.value = 3;
+    o.frequency.setValueAtTime(1500, t); o.frequency.linearRampToValueAtTime(2100, t + .06); o.frequency.exponentialRampToValueAtTime(1100, t + .25);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+    o.connect(f); f.connect(g); g.connect(pan || ambBus); o.start(t); o.stop(t + .3);
+  }
+}
+
+const last = {};
+export function snd(type) {
+  if (!AC || !opts.sound) return;
+  const now = AC.currentTime;
+  if (last[type] && now - last[type] < (type === "crunch" ? .09 : .04)) return; last[type] = now;
+  const o = AC.createGain(); o.connect(sfxBus);
+  if (type === "crunch" || type === "break" || type === "turbo") {
+    const len = type === "crunch" ? .09 : type === "break" ? .4 : .7;
+    const s = AC.createBufferSource(); s.buffer = noiseBuf;
+    const f = AC.createBiquadFilter(); f.type = "bandpass"; f.Q.value = type === "turbo" ? 1.5 : .8;
+    f.frequency.setValueAtTime(type === "break" ? 1800 : type === "turbo" ? 400 : 2600, now);
+    if (type === "turbo") f.frequency.exponentialRampToValueAtTime(3000, now + .5);
+    o.gain.setValueAtTime(type === "break" ? .45 : type === "turbo" ? .3 : .14, now); o.gain.exponentialRampToValueAtTime(.001, now + len);
+    s.connect(f); f.connect(o); s.start(now, Math.random()); s.stop(now + len);
+    if (type === "break") { const b = AC.createOscillator(), bg = AC.createGain(); b.frequency.setValueAtTime(140, now); b.frequency.exponentialRampToValueAtTime(40, now + .3); bg.gain.setValueAtTime(.25, now); bg.gain.exponentialRampToValueAtTime(.001, now + .3); b.connect(bg); bg.connect(sfxBus); b.start(now); b.stop(now + .32); }
+  } else {
+    const osc = AC.createOscillator(); osc.type = type === "coin" ? "triangle" : "sine";
+    const f0 = { pick: 880, coin: 1320, buy: 520, star: 990, quest: 660 }[type] || 600;
+    osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f0 * (type === "buy" || type === "quest" ? 2 : 1.5), now + .12);
+    o.gain.setValueAtTime(.12, now); o.gain.exponentialRampToValueAtTime(.001, now + .22); osc.connect(o); osc.start(now); osc.stop(now + .24);
+    if (type === "star" || type === "quest") { const o2 = AC.createOscillator(), g2 = AC.createGain(); o2.frequency.value = f0 * 1.5; g2.gain.setValueAtTime(.0001, now + .1); g2.gain.linearRampToValueAtTime(.09, now + .12); g2.gain.exponentialRampToValueAtTime(.001, now + .45); o2.connect(g2); g2.connect(sfxBus); o2.start(now + .1); o2.stop(now + .5); }
+  }
+}
+
+// Musik: ruhige, arktische Klangflächen mit Glockentönen (pentatonisch, endlos)
+const CHORDS = [[57, 64, 69, 72], [53, 60, 65, 69], [55, 62, 67, 71], [52, 59, 64, 67]];
+const SCALE = [69, 72, 74, 76, 79, 81, 84, 86];
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function musicTick() {
+  if (!AC || !opts.music || AC.state !== "running") return;
+  const now = AC.currentTime;
+  if (nextNote < now) nextNote = now + .05;
+  while (nextNote < now + .3) {
+    const beat = .42;
+    if (step % 16 === 0) { pad(CHORDS[chordIx % CHORDS.length], nextNote, beat * 16); chordIx++; }
+    if (Math.random() < (step % 4 === 0 ? .7 : .28)) bell(SCALE[Math.floor(Math.random() * SCALE.length)] - (Math.random() < .3 ? 12 : 0), nextNote);
+    nextNote += beat; step++;
+  }
+}
+function pad(notes, t, dur) {
+  for (const n of notes) {
+    const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+    o.type = "triangle"; o.frequency.value = mtof(n - 12); o.detune.value = Math.random() * 10 - 5;
+    f.type = "lowpass"; f.frequency.value = 900;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + 2); g.gain.setValueAtTime(.035, t + dur - 2); g.gain.linearRampToValueAtTime(0, t + dur + .5);
+    o.connect(f); f.connect(g); g.connect(musicBus); o.start(t); o.stop(t + dur + .6);
+  }
+}
+function bell(n, t) {
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o2.type = "sine"; o.frequency.value = mtof(n); o2.frequency.value = mtof(n) * 2.76;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + 2.2);
+  const g2 = AC.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(g);
+  o.connect(g); g.connect(musicBus);
+  g.connect(echoIn);
+  o.start(t); o2.start(t); o.stop(t + 2.3); o2.stop(t + 2.3);
+}

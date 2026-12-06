@@ -7,7 +7,8 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
-#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#gl,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ov{touch-action:none}
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none}
 .row{display:flex;gap:8px;align-items:center}
 .pill{background:rgba(4,22,40,.72);border:1px solid rgba(160,220,255,.25);border-radius:14px;padding:6px 11px;font-weight:700;font-size:16px;backdrop-filter:blur(4px);box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -18,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #cargoBar.full{background:linear-gradient(90deg,#ff7043,#ffb74d)}
 #cargoTxt{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;font-weight:700;text-shadow:0 1px 2px #000}
 #nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:8px 8px calc(env(safe-area-inset-bottom) + 10px)}
-#nav button{flex:1;max-width:96px;border:0;border-radius:16px;padding:8px 2px 6px;background:linear-gradient(#1c6ea4,#0d3f66);color:#fff;font-weight:700;font-size:11px;box-shadow:0 3px 0 #072a45,0 4px 10px rgba(0,0,0,.4)}
+#nav button{flex:1;max-width:90px;min-width:0;border:0;border-radius:16px;padding:8px 2px 6px;background:linear-gradient(#1c6ea4,#0d3f66);color:#fff;font-weight:700;font-size:11px;box-shadow:0 3px 0 #072a45,0 4px 10px rgba(0,0,0,.4)}
 #nav button span{display:block;font-size:22px;line-height:26px}
 #nav button:active{transform:translateY(2px);box-shadow:0 1px 0 #072a45}
 #nav button.dot{position:relative}
@@ -30,7 +31,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #sheet{position:fixed;inset:0;background:rgba(0,10,20,.55);display:none;align-items:flex-end}
 #sheet.on{display:flex}
 #panel{width:100%;max-height:78%;overflow:auto;background:linear-gradient(#123a5c,#0a243c);border-radius:22px 22px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 18px);border-top:2px solid #4fc3f7}
-#panel h2{margin:2px 0 10px;font-size:19px;display:flex;justify-content:space-between;align-items:center}
+#panel h2{margin:2px 0 10px;font-size:19px;display:flex;align-items:center;gap:4px}
 #panel h2 button{border:0;background:#ffffff22;color:#fff;border-radius:10px;font-size:18px;width:36px;height:36px}
 .card{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px;margin-bottom:8px}
 .card .ic{font-size:28px;width:40px;text-align:center}
@@ -38,737 +39,62 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 .card .tx b{font-size:15px}
 .card .tx small{opacity:.75}
 .buy{border:0;border-radius:12px;padding:9px 10px;min-width:86px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(#43a047,#1b5e20);box-shadow:0 2px 0 #0d3311}
-.buy:disabled{background:#455a64;box-shadow:none;opacity:.7}
+.buy:disabled{background:#455a64!important;box-shadow:none!important;opacity:.7}
 .buy.blue{background:linear-gradient(#1e88e5,#0d47a1)}
 .buy.red{background:linear-gradient(#e53935,#8e0000)}
 .buy.purple{background:linear-gradient(#8e24aa,#4a148c)}
 #help{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(4,22,40,.8);padding:10px 16px;border-radius:14px;font-size:14px;text-align:center;pointer-events:none;transition:opacity .6s;border:1px solid rgba(160,220,255,.3)}
+.fab{position:fixed;right:12px;width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.85);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.45);padding:0}
+#btnTurbo{bottom:calc(env(safe-area-inset-bottom) + 96px);background:conic-gradient(#ffca28 var(--p,100%),#37474f 0)}
+#btnTurbo.on{background:radial-gradient(#fff59d,#ff6f00);animation:pulse .3s infinite alternate}
+#btnAuto{bottom:calc(env(safe-area-inset-bottom) + 170px);background:#37474f;display:none;font-size:24px}
+#btnAuto.on{background:linear-gradient(#26a69a,#00695c)}
+@keyframes pulse{to{transform:scale(1.08)}}
+#dayIcon{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 98px);font-size:20px;pointer-events:none}
+input{user-select:text;-webkit-user-select:text;font-size:16px;padding:10px;border-radius:10px;border:1px solid #81d4fa;background:#0a243c;color:#fff;width:100%}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.acard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px 2px;text-align:center;font-size:10px;line-height:1.25}
+.acard img{width:40px;height:40px;display:block;margin:0 auto 2px}
+.acard.gold{background:linear-gradient(#ffe08255,#ff8f0033);border-color:#ffd54f}
+.acard.no img{filter:brightness(0) opacity(.35)}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mgrid button{border:0;border-radius:16px;padding:16px 6px;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(#1c6ea4,#0d3f66);box-shadow:0 3px 0 #072a45}
+.mgrid button span{display:block;font-size:30px}
+.lb{display:flex;gap:8px;padding:8px 10px;border-radius:10px;font-size:14px}
+.lb:nth-child(odd){background:rgba(255,255,255,.05)}
+.lb.me{background:linear-gradient(90deg,#ffd54f44,#ffd54f11);border:1px solid #ffd54f}
+.lb b{width:34px}.lb span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
+.prog{height:8px;background:#ffffff22;border-radius:6px;overflow:hidden;margin-top:5px}.prog div{height:100%;background:linear-gradient(90deg,#66bb6a,#c5e1a5)}
 #fps{position:fixed;right:8px;bottom:90px;font:12px monospace;color:#b2ff59;display:none}
 #testTag{position:fixed;left:8px;bottom:90px;font-size:11px;font-weight:800;background:#8e24aa;padding:3px 7px;border-radius:8px;display:none}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
 <div id="hud">
   <div class="row"><div class="pill" id="money">💰 0</div><div class="pill" id="stars">⭐ 0</div></div>
   <div id="cargoWrap"><div id="cargoBar"></div><div id="cargoTxt">Laderaum 0/8</div></div>
   <div id="zoneName"></div>
 </div>
+<div id="dayIcon">☀️</div>
 <div id="banner"></div>
 <div id="help">👆 Zieh mit dem Finger, um dein Schiff zu steuern.<br>Ramm das Eis, sammle die Funde und bring sie zur Station!</div>
 <div id="toast"></div>
 <div id="fps"></div>
 <div id="testTag">TEST-VERSION</div>
+<button class="fab" id="btnTurbo">⚡</button>
+<button class="fab" id="btnAuto">🧭</button>
 <div id="nav">
   <button id="btnUp"><span>⬆️</span>Ausbau</button>
+  <button id="btnStation"><span>🏭</span>Station</button>
+  <button id="btnQuest"><span>📜</span>Aufträge</button>
   <button id="btnZone"><span>🗺️</span>Zonen</button>
-  <button id="btnShip"><span>🚢</span>Werft</button>
-  <button id="btnMenu"><span>⚙️</span>Menü</button>
+  <button id="btnMenu"><span>☰</span>Mehr</button>
   <button id="btnTest" style="display:none"><span>🧪</span>Test</button>
 </div>
 <div id="sheet"><div id="panel"></div></div>
-
-<script>
-"use strict";
-// ================== Grundlagen ==================
-const AND = (typeof Android !== "undefined") ? Android : null;
-const IS_TEST = (AND && AND.isTest && String(AND.isTest()) === "true") || /[?&]test=1/.test(location.search);
-const SAVE_KEY = "eisbrecher_save_v1";
-const cv = document.getElementById("c");
-const ctx = cv.getContext("2d");
-const $ = id => document.getElementById(id);
-const rnd = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const lerp = (a, b, t) => a + (b - a) * t;
-function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function fmt(n) {
-  n = Math.floor(n);
-  const u = [[1e12, " Bio"], [1e9, " Mrd"], [1e6, " Mio"], [1e3, " Tsd"]];
-  for (const [v, s] of u) if (n >= v) return (n / v).toFixed(n / v < 100 ? 1 : 0).replace(".", ",") + s;
-  return String(n);
-}
-
-// ================== Spieldaten ==================
-const ITEMS = {
-  wasser:  { name: "Eiswasser",     val: 3,     col: "#81d4fa" },
-  fisch:   { name: "Polarfisch",    val: 8,     col: "#ffab91" },
-  kristall:{ name: "Eiskristall",   val: 38,    col: "#80deea" },
-  stein:   { name: "Polarstein",    val: 160,   col: "#b388ff" },
-  fossil:  { name: "Ammonit",       val: 720,   col: "#d7ccc8" },
-  zahn:    { name: "Mammutzahn",    val: 2100,  col: "#fff8e1" },
-  gold:    { name: "Wikingergold",  val: 8500,  col: "#ffd54f" },
-  krone:   { name: "Runenkrone",    val: 26000, col: "#ff8a65" }
-};
-const ZONES = [
-  { name: "Packeis-Bucht",  hp: 12,   cost: 0,        water: ["#1b6fa8", "#0b4a7a"], ice: ["#ffffff", "#d6f0ff", "#9fd3f2"], items: [["wasser", 7], ["fisch", 3]], drop: [1, 2], bergs: 4, night: false },
-  { name: "Gletscherfjord", hp: 60,   cost: 3000,     water: ["#16607f", "#083b55"], ice: ["#f3fdff", "#b9ecf5", "#6cc3dc"], items: [["wasser", 4], ["kristall", 5], ["fisch", 2]], drop: [1, 3], bergs: 6, night: false },
-  { name: "Nordlicht-Meer", hp: 300,  cost: 60000,    water: ["#0d3550", "#04182b"], ice: ["#e6f7ff", "#a7d8f0", "#5a93c2"], items: [["kristall", 4], ["stein", 5]], drop: [1, 3], bergs: 5, night: true },
-  { name: "Mammut-Graben",  hp: 1500, cost: 1200000,  water: ["#22505e", "#0e2a35"], ice: ["#f5f9fa", "#c8dde3", "#86a9b5"], items: [["stein", 3], ["fossil", 5], ["zahn", 2]], drop: [1, 3], bergs: 7, night: false },
-  { name: "Ewiges Eis",     hp: 8000, cost: 25000000, water: ["#123447", "#050f1a"], ice: ["#ffffff", "#cfe3f7", "#7d9fc9"], items: [["zahn", 3], ["gold", 5], ["krone", 1]], drop: [2, 3], bergs: 8, night: true, boss: true }
-];
-const UPS = {
-  bug:    { ic: "🔨", name: "Eisbrecher-Bug", desc: "Bricht Eis schneller",       base: 25,  g: 1.35, max: 80, eff: l => 12 * Math.pow(1.22, l), show: v => fmt(v) + " Schaden/s" },
-  motor:  { ic: "⚙️", name: "Motor",          desc: "Schiff fährt schneller",     base: 40,  g: 1.55, max: 20, eff: l => 150 + 14 * l,             show: v => Math.round(v) + " km/h" },
-  cargo:  { ic: "📦", name: "Laderaum",       desc: "Mehr Funde pro Fahrt",       base: 30,  g: 1.42, max: 45, eff: l => 8 + 4 * l,                show: v => v + " Plätze" },
-  magnet: { ic: "🦾", name: "Greifarm",       desc: "Sammelt Funde von weiter weg", base: 60, g: 1.6, max: 20, eff: l => 45 + 8 * l,               show: v => v + " m Reichweite" },
-  fabrik: { ic: "🏭", name: "Fließband",      desc: "Station verarbeitet schneller", base: 50, g: 1.5, max: 40, eff: l => 1.2 + 0.6 * l,           show: v => v.toFixed(1).replace(".", ",") + " Funde/s" },
-  wert:   { ic: "💎", name: "Veredelung",     desc: "Funde bringen mehr Geld",    base: 100, g: 1.45, max: 60, eff: l => 1 + 0.35 * l,             show: v => "x" + v.toFixed(2).replace(".", ",") },
-  drohnen:{ ic: "🛸", name: "Drohnen-Crew",   desc: "Drohnen brechen Eis – auch offline", base: 500, g: 3.0, max: 10, eff: l => l,          show: v => v + " Drohnen" }
-};
-const SKINS = [
-  { id: "rot",     name: "Klassik Rot",    cost: 0,  hull: "#c62828", hull2: "#7f0000", deck: "#eceff1", cab: "#fafafa", stripe: "#ffffff" },
-  { id: "weiss",   name: "Arktis-Weiß",    cost: 5,  hull: "#eceff1", hull2: "#90a4ae", deck: "#cfd8dc", cab: "#ffffff", stripe: "#1565c0" },
-  { id: "schwarz", name: "Polarnacht",     cost: 12, hull: "#263238", hull2: "#000a12", deck: "#546e7a", cab: "#cfd8dc", stripe: "#ffca28" },
-  { id: "nord",    name: "Nordlicht",      cost: 25, hull: "#00897b", hull2: "#004d40", deck: "#b2dfdb", cab: "#e0f2f1", stripe: "#e040fb" },
-  { id: "gold",    name: "Goldener König", cost: 50, hull: "#ffb300", hull2: "#a86b00", deck: "#fff3c4", cab: "#fffde7", stripe: "#6d4c41" },
-  { id: "wiking",  name: "Wikinger-Drache", cost: -1, hull: "#6d4c41", hull2: "#3e2723", deck: "#a1887f", cab: "#d7ccc8", stripe: "#ffd54f" }
-];
-
-// ================== Spielstand ==================
-function freshSave() {
-  return { money: 0, stars: 0, zone: 0, unlocked: [true, false, false, false, false], lv: { bug: 0, motor: 0, cargo: 0, magnet: 0, fabrik: 0, wert: 0, drohnen: 0 },
-    skin: "rot", skins: ["rot"], cargo: [], storage: [], boss: false, saved: Date.now(), sound: true, vib: true, total: 0, rescued: 0, helpSeen: false };
-}
-let S = freshSave();
-try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
-S.lv = Object.assign(freshSave().lv, S.lv);
-function save() { S.saved = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
-const up = k => UPS[k].eff(S.lv[k]);
-const upCost = k => Math.floor(UPS[k].base * Math.pow(UPS[k].g, S.lv[k]));
-
-// ================== Bildschirm ==================
-let W = 0, H = 0, DPR = 1, SC = 1, PX = 1;    // SC = CSS-Pixel pro Welteinheit, PX = Gerätepixel pro Welteinheit
-const VIEW_W = 470;
-function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 3);
-  W = window.innerWidth; H = window.innerHeight;
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  SC = W / VIEW_W; if (H / SC < 700) SC = H / 700;
-  PX = SC * DPR;
-  buildSprites();
-}
-
-// ================== Welt ==================
-const WW = 1200, WH = 2620;
-const DOCK = { x: 600, y: 2330, r: 105 };
-const STORE = { x: 455, y: 2505 }, FACT = { x: 760, y: 2505 };
-let blocks = [], bergs = [], grid = new Map(), items = [], parts = [], floaters = [], flyers = [], drones = [], wake = [], animals = [], snow = [];
-const CELL = 90;
-let BEST = "fisch";
-function gkey(cx, cy) { return cx * 1000 + cy; }
-function buildZone() {
-  const z = ZONES[S.zone], R = mulberry(1234 + S.zone * 777);
-  blocks = []; bergs = []; grid.clear(); items = []; animals = []; flyers = [];
-  // Eisberge (unzerstörbar)
-  let tries = 0;
-  while (bergs.length < z.bergs && tries++ < 400) {
-    const b = { x: 120 + R() * (WW - 240), y: 200 + R() * 1750, r: 70 + R() * 55, v: Math.floor(R() * 3), rot: R() * 6.28 };
-    if (bergs.some(o => Math.hypot(o.x - b.x, o.y - b.y) < o.r + b.r + 120)) continue;
-    if (z.boss && Math.hypot(b.x - 600, b.y - 900) < 330) continue;
-    bergs.push(b);
-  }
-  if (z.boss && !S.boss) blocks.push({ x: 600, y: 900, r: 140, hp: z.hp * 300, max: z.hp * 300, v: 0, rot: 0, s: 1, alive: true, boss: true, drops: [], resp: 0, hit: 0 });
-  // Eisschollen im Wabenmuster
-  const RAD = 33, dx = RAD * 1.86, dy = RAD * 1.62;
-  let row = 0;
-  for (let y = 60; y < 2160; y += dy, row++) {
-    for (let x = 36 + (row % 2) * dx / 2; x < WW - 20; x += dx) {
-      const px = x + (R() - .5) * 10, py = y + (R() - .5) * 10;
-      if (bergs.some(b => Math.hypot(b.x - px, b.y - py) < b.r + 18)) continue;
-      if (z.boss && !S.boss && Math.hypot(px - 600, py - 900) < 170) continue;
-      const deep = 1 - py / 2160;             // weiter oben = dicker
-      const hp = z.hp * (0.8 + deep * 0.9);
-      const n = z.drop[0] + Math.floor(R() * (z.drop[1] - z.drop[0] + 1));
-      const drops = []; for (let i = 0; i < n; i++) drops.push(pickItem(z, R));
-      blocks.push({ x: px, y: py, r: RAD * (0.9 + R() * 0.22), hp, max: hp, v: Math.floor(R() * 10), rot: R() * 6.28, alive: true, drops, animal: R() < 0.035 ? (R() < .5 ? "pingu" : "robbe") : null, resp: 0, hit: 0 });
-    }
-  }
-  blocks.forEach((b, i) => {
-    const k = gkey(Math.floor(b.x / CELL), Math.floor(b.y / CELL));
-    if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i);
-  });
-  drones = []; for (let i = 0; i < up("drohnen"); i++) addDrone();
-  BEST = z.items.reduce((a, b) => ITEMS[b[0]].val > ITEMS[a].val ? b[0] : a, z.items[0][0]);
-  buildSprites();
-}
-function pickItem(z, R) {
-  let tot = 0; z.items.forEach(i => tot += i[1]);
-  let r = R() * tot; for (const [t, w] of z.items) { r -= w; if (r <= 0) return t; } return z.items[0][0];
-}
-function near(x, y, rad, fn) {
-  const c0 = Math.floor((x - rad) / CELL), c1 = Math.floor((x + rad) / CELL), r0 = Math.floor((y - rad) / CELL), r1 = Math.floor((y + rad) / CELL);
-  for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) { const l = grid.get(gkey(cx, cy)); if (l) for (const i of l) fn(blocks[i], i); }
-}
-
-// ================== Sprites (vorgerendert in Geräteauflösung) ==================
-let iceSpr = [], bergSpr = [], itemSpr = {}, waterTile = null, crackSet = [], bossSpr = null;
-function mk(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
-function buildSprites() {
-  if (!W) return;
-  const z = ZONES[S.zone], R = mulberry(99 + S.zone);
-  iceSpr = []; crackSet = [];
-  for (let v = 0; v < 10; v++) {
-    const rad = 40, size = rad * 2 + 16, c = mk(size * PX, size * PX), g = c.getContext("2d");
-    g.scale(PX, PX); g.translate(size / 2, size / 2);
-    const n = 6 + Math.floor(R() * 3), pts = [];
-    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + (R() - .5) * .5; const rr = rad * (0.82 + R() * 0.22); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
-    const path = () => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
-    // Unterwasser-Teil (türkis, versetzt)
-    g.save(); g.translate(5, 7); g.scale(1.06, 1.06); path(); g.fillStyle = "rgba(120,220,240,.35)"; g.fill(); g.restore();
-    g.save(); g.translate(3, 5); path(); g.fillStyle = "rgba(0,20,40,.35)"; g.filter = "blur(2px)"; g.fill(); g.restore();
-    // Seitenkante
-    g.save(); g.translate(0, 4); path(); g.fillStyle = z.ice[2]; g.fill(); g.restore();
-    // Oberfläche
-    path(); const gr = g.createLinearGradient(-rad, -rad, rad, rad); gr.addColorStop(0, z.ice[0]); gr.addColorStop(.55, z.ice[1]); gr.addColorStop(1, z.ice[2]); g.fillStyle = gr; g.fill();
-    // Facetten
-    g.save(); path(); g.clip();
-    for (let i = 0; i < 5; i++) { g.beginPath(); const a = R() * 6.28; g.moveTo(Math.cos(a) * 6, Math.sin(a) * 6); g.lineTo(Math.cos(a + .4) * rad, Math.sin(a + .4) * rad); g.lineTo(Math.cos(a + .9) * rad, Math.sin(a + .9) * rad); g.closePath(); g.fillStyle = `rgba(255,255,255,${0.08 + R() * 0.12})`; g.fill(); }
-    // Schnee-Flecken
-    for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse((R() - .5) * rad, (R() - .7) * rad, 6 + R() * 12, 3 + R() * 6, R() * 3, 0, 6.28); g.fillStyle = "rgba(255,255,255,.55)"; g.fill(); }
-    // Glitzer
-    for (let i = 0; i < 9; i++) { g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect((R() - .5) * rad * 1.5, (R() - .5) * rad * 1.5, 1.2, 1.2); }
-    g.restore();
-    path(); g.lineWidth = 1.6; g.strokeStyle = "rgba(255,255,255,.9)"; g.stroke();
-    g.save(); g.translate(-1, -1); g.beginPath(); pts.slice(0, Math.ceil(n / 2)).forEach((p, i) => i ? g.lineTo(p[0] * .9, p[1] * .9) : g.moveTo(p[0] * .9, p[1] * .9)); g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1; g.stroke(); g.restore();
-    iceSpr.push({ c, size });
-    // Risse vorberechnen
-    const cr = []; for (let k = 0; k < 9; k++) { let x = (R() - .5) * 8, y = (R() - .5) * 8; const a = R() * 6.28, seg = [[x, y]]; for (let s = 0; s < 4; s++) { x += Math.cos(a + (R() - .5)) * 8; y += Math.sin(a + (R() - .5)) * 8; seg.push([x, y]); } cr.push(seg); }
-    crackSet.push(cr);
-  }
-  // Eisberge
-  bergSpr = [];
-  for (let v = 0; v < 3; v++) {
-    const rad = 130, size = rad * 2 + 30, c = mk(size * PX, size * PX), g = c.getContext("2d");
-    g.scale(PX, PX); g.translate(size / 2, size / 2);
-    const n = 11, pts = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283; const rr = rad * (0.78 + R() * 0.22); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
-    const path = (s) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] * s, p[1] * s) : g.moveTo(p[0] * s, p[1] * s)); g.closePath(); };
-    g.save(); g.translate(8, 12); path(1.05); g.fillStyle = "rgba(0,15,30,.4)"; g.filter = "blur(5px)"; g.fill(); g.restore();
-    path(1.08); g.fillStyle = "rgba(140,230,250,.3)"; g.fill();
-    // Stufen (Höhe)
-    const layers = [[1, z.ice[2]], [0.78, z.ice[1]], [0.52, z.ice[0]], [0.28, "#ffffff"]];
-    layers.forEach(([s, col], li) => {
-      g.save(); g.translate(-li * 4, -li * 6); g.rotate(li * 0.15); path(s);
-      const gr = g.createLinearGradient(-rad * s, -rad * s, rad * s, rad * s); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.5, col); gr.addColorStop(1, z.ice[2]);
-      g.fillStyle = gr; g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1.5; g.stroke();
-      g.clip(); for (let i = 0; i < 6; i++) { g.beginPath(); const a = R() * 6.28; g.moveTo(0, 0); g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); g.lineTo(Math.cos(a + .35) * rad, Math.sin(a + .35) * rad); g.fillStyle = `rgba(255,255,255,${.06 + R() * .1})`; g.fill(); }
-      g.restore();
-    });
-    bergSpr.push({ c, size });
-  }
-  // Funde
-  itemSpr = {};
-  for (const t in ITEMS) { const s = 30, c = mk(s * PX, s * PX), g = c.getContext("2d"); g.scale(PX, PX); g.translate(s / 2, s / 2); drawItemShape(g, t); itemSpr[t] = { c, s }; }
-  // Wasser-Kachel
-  const T = 300; waterTile = mk(T * PX, T * PX); { const g = waterTile.getContext("2d"); g.scale(PX, PX); g.lineCap = "round";
-    for (let i = 0; i < 60; i++) { const x = R() * T, y = R() * T, l = 10 + R() * 34; g.strokeStyle = `rgba(255,255,255,${0.03 + R() * 0.07})`; g.lineWidth = 1 + R() * 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 4 - R() * 4, x + l, y); g.stroke();
-      for (const ox of [-T, T]) { g.beginPath(); g.moveTo(x + ox, y); g.quadraticCurveTo(x + ox + l / 2, y - 6, x + ox + l, y); g.stroke(); } } }
-  // Boss
-  if (z.boss) { const s = 320, c = mk(s * PX, s * PX), g = c.getContext("2d"); g.scale(PX, PX); g.translate(s / 2, s / 2); drawBossIce(g, z); bossSpr = { c, s }; }
-}
-function drawItemShape(g, t) {
-  const glow = (col) => { const r = g.createRadialGradient(0, 0, 2, 0, 0, 14); r.addColorStop(0, col); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.globalAlpha = .55; g.fillRect(-15, -15, 30, 30); g.globalAlpha = 1; };
-  g.lineJoin = "round";
-  if (t === "wasser") { glow("#b3e5fc"); g.beginPath(); g.moveTo(0, -10); g.bezierCurveTo(7, -1, 8, 4, 0, 9); g.bezierCurveTo(-8, 4, -7, -1, 0, -10); const gr = g.createLinearGradient(-6, -8, 6, 9); gr.addColorStop(0, "#e1f5fe"); gr.addColorStop(1, "#0288d1"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#01579b"; g.lineWidth = 1; g.stroke(); g.fillStyle = "#fff"; g.beginPath(); g.ellipse(-2.5, 1, 1.6, 3, -.4, 0, 6.28); g.fill(); }
-  else if (t === "fisch") { glow("#ffccbc"); const gr = g.createLinearGradient(0, -6, 0, 6); gr.addColorStop(0, "#90a4ae"); gr.addColorStop(.5, "#eceff1"); gr.addColorStop(1, "#ff8a65"); g.fillStyle = gr; g.beginPath(); g.ellipse(-1, 0, 9, 5, 0, 0, 6.28); g.fill(); g.beginPath(); g.moveTo(7, 0); g.lineTo(12, -5); g.lineTo(12, 5); g.closePath(); g.fill(); g.strokeStyle = "#455a64"; g.lineWidth = .8; g.stroke(); g.fillStyle = "#000"; g.beginPath(); g.arc(-6, -1, 1.2, 0, 6.28); g.fill(); }
-  else if (t === "kristall") { glow("#84ffff"); g.beginPath(); g.moveTo(0, -12); g.lineTo(7, -3); g.lineTo(4, 10); g.lineTo(-4, 10); g.lineTo(-7, -3); g.closePath(); const gr = g.createLinearGradient(-7, -12, 7, 10); gr.addColorStop(0, "#e0ffff"); gr.addColorStop(.5, "#4dd0e1"); gr.addColorStop(1, "#006064"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = .8; g.stroke(); g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 10); g.moveTo(-7, -3); g.lineTo(7, -3); g.strokeStyle = "rgba(255,255,255,.6)"; g.stroke(); }
-  else if (t === "stein") { glow("#ea80fc"); g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; g.lineTo(Math.cos(a) * 10, Math.sin(a) * 10); } g.closePath(); const gr = g.createRadialGradient(-3, -3, 1, 0, 0, 11); gr.addColorStop(0, "#f3e5f5"); gr.addColorStop(.4, "#b388ff"); gr.addColorStop(1, "#1de9b6"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#e1bee7"; g.lineWidth = 1; g.stroke(); g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; g.lineTo(Math.cos(a) * 5, Math.sin(a) * 5); } g.closePath(); g.strokeStyle = "rgba(255,255,255,.7)"; g.stroke(); }
-  else if (t === "fossil") { glow("#ffe0b2"); g.fillStyle = "#bcaaa4"; g.beginPath(); g.arc(0, 0, 10, 0, 6.28); g.fill(); g.strokeStyle = "#5d4037"; g.lineWidth = 1.4; g.beginPath(); for (let a = 0; a < 14; a += .2) { const r = 1 + a * .65; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); g.strokeStyle = "#efebe9"; g.lineWidth = .7; g.beginPath(); g.arc(-2, -2, 7, 3.4, 4.6); g.stroke(); }
-  else if (t === "zahn") { glow("#fff9c4"); g.beginPath(); g.moveTo(-10, 8); g.quadraticCurveTo(-8, -10, 10, -10); g.quadraticCurveTo(-1, -4, -4, 10); g.closePath(); const gr = g.createLinearGradient(-10, 10, 10, -10); gr.addColorStop(0, "#a1887f"); gr.addColorStop(.4, "#fff8e1"); gr.addColorStop(1, "#ffffff"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#795548"; g.lineWidth = .9; g.stroke(); }
-  else if (t === "gold") { glow("#ffecb3"); for (let i = 2; i >= 0; i--) { g.beginPath(); g.ellipse(0, i * 3 - 2, 9, 4, 0, 0, 6.28); const gr = g.createLinearGradient(-9, 0, 9, 0); gr.addColorStop(0, "#ff8f00"); gr.addColorStop(.5, "#fff59d"); gr.addColorStop(1, "#ff6f00"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#8d6e00"; g.lineWidth = .8; g.stroke(); } g.fillStyle = "#8d6e00"; g.font = "bold 6px sans-serif"; g.textAlign = "center"; g.fillText("ᚱ", 0, -.5); }
-  else if (t === "krone") { glow("#ff8a65"); g.beginPath(); g.moveTo(-10, 7); g.lineTo(-10, -5); g.lineTo(-5, 0); g.lineTo(0, -9); g.lineTo(5, 0); g.lineTo(10, -5); g.lineTo(10, 7); g.closePath(); const gr = g.createLinearGradient(0, -9, 0, 7); gr.addColorStop(0, "#fff59d"); gr.addColorStop(1, "#ff8f00"); g.fillStyle = gr; g.fill(); g.strokeStyle = "#6d4c00"; g.lineWidth = .9; g.stroke(); [[-6, 3, "#e53935"], [0, 3, "#1e88e5"], [6, 3, "#43a047"]].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 1.8, 0, 6.28); g.fill(); }); }
-}
-function drawBossIce(g, z) {
-  const R = mulberry(5), rad = 150, pts = [];
-  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; pts.push([Math.cos(a) * rad * (0.85 + R() * .15), Math.sin(a) * rad * (0.85 + R() * .15)]); }
-  const path = () => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
-  g.save(); g.translate(8, 10); path(); g.fillStyle = "rgba(0,10,25,.45)"; g.fill(); g.restore();
-  path(); const gr = g.createRadialGradient(-40, -40, 10, 0, 0, rad); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.6, "#b3d9f5"); gr.addColorStop(1, "#5c8fc4"); g.fillStyle = gr; g.fill();
-  // eingefrorenes Wikingerschiff
-  g.save(); g.globalAlpha = .55; g.rotate(-.5);
-  g.beginPath(); g.moveTo(0, -95); g.quadraticCurveTo(38, -40, 30, 60); g.quadraticCurveTo(0, 90, -30, 60); g.quadraticCurveTo(-38, -40, 0, -95); g.fillStyle = "#5d4037"; g.fill();
-  for (let i = -3; i <= 3; i++) { g.fillStyle = i % 2 ? "#c62828" : "#ffd54f"; g.beginPath(); g.arc(-31, i * 16, 6, 0, 6.28); g.fill(); g.beginPath(); g.arc(31, i * 16, 6, 0, 6.28); g.fill(); }
-  g.fillStyle = "#efebe9"; g.fillRect(-28, -18, 56, 34); g.fillStyle = "#c62828"; for (let i = 0; i < 4; i++) g.fillRect(-28, -18 + i * 9, 56, 4);
-  g.fillStyle = "#3e2723"; g.beginPath(); g.moveTo(0, -95); g.quadraticCurveTo(12, -115, 4, -125); g.lineWidth = 6; g.strokeStyle = "#3e2723"; g.stroke();
-  g.restore();
-  g.save(); path(); g.clip(); for (let i = 0; i < 12; i++) { g.beginPath(); const a = R() * 6.28; g.moveTo(0, 0); g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); g.lineTo(Math.cos(a + .25) * rad, Math.sin(a + .25) * rad); g.fillStyle = `rgba(255,255,255,${.05 + R() * .12})`; g.fill(); } g.restore();
-  path(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
-}
-
-// ================== Schiff ==================
-const ship = { x: DOCK.x, y: DOCK.y, a: 0, sp: 0, contact: 0, shake: 0 };
-const joy = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
-function skin() { return SKINS.find(s => s.id === S.skin) || SKINS[0]; }
-function drawShip(g, x, y, a, t) {
-  const k = skin();
-  g.save(); g.translate(x, y); g.rotate(a);
-  // Schatten
-  g.save(); g.translate(5, 7); g.beginPath(); g.moveTo(0, -42); g.quadraticCurveTo(20, -22, 18, 30); g.lineTo(-18, 30); g.quadraticCurveTo(-20, -22, 0, -42); g.fillStyle = "rgba(0,10,25,.35)"; g.fill(); g.restore();
-  // Rumpf
-  g.beginPath(); g.moveTo(0, -42); g.quadraticCurveTo(20, -22, 18, 30); g.quadraticCurveTo(0, 36, -18, 30); g.quadraticCurveTo(-20, -22, 0, -42);
-  let gr = g.createLinearGradient(-18, 0, 18, 0); gr.addColorStop(0, k.hull2); gr.addColorStop(.35, k.hull); gr.addColorStop(.65, k.hull); gr.addColorStop(1, k.hull2); g.fillStyle = gr; g.fill();
-  g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 1; g.stroke();
-  // Eisbrecher-Gürtel am Bug
-  g.beginPath(); g.moveTo(0, -42); g.quadraticCurveTo(14, -30, 15, -14); g.lineTo(-15, -14); g.quadraticCurveTo(-14, -30, 0, -42); g.fillStyle = "#37474f"; g.fill();
-  g.strokeStyle = "#b0bec5"; g.lineWidth = 1; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-12 + i * 2, -18 - i * 6); g.lineTo(12 - i * 2, -18 - i * 6); g.stroke(); }
-  // Deck
-  g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(13, -14, 13, 26); g.quadraticCurveTo(0, 30, -13, 26); g.quadraticCurveTo(-13, -14, 0, -30); g.fillStyle = k.deck; g.fill();
-  g.strokeStyle = "rgba(0,0,0,.08)"; for (let i = -10; i < 26; i += 4) { g.beginPath(); g.moveTo(-12, i); g.lineTo(12, i); g.stroke(); }
-  // Streifen
-  g.strokeStyle = k.stripe; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-16.5, -4); g.lineTo(-17.5, 26); g.moveTo(16.5, -4); g.lineTo(17.5, 26); g.stroke();
-  // Laderaum-Luke mit Ladung
-  const fill = S.cargo.length / up("cargo");
-  g.fillStyle = "#455a64"; g.fillRect(-8, -20, 16, 14); g.fillStyle = "#263238"; g.fillRect(-7, -19, 14, 12);
-  if (fill > 0) { g.fillStyle = "#4fc3f7"; g.fillRect(-7, -7 - 12 * fill, 14, 12 * fill); g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(-7, -7 - 12 * fill, 14, 2); }
-  // Kran
-  g.strokeStyle = "#ffb300"; g.lineWidth = 2; g.beginPath(); g.moveTo(-9, -2); g.lineTo(-4, -22); g.stroke();
-  // Aufbau / Brücke
-  g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(-10, 3, 22, 20);
-  gr = g.createLinearGradient(0, 0, 0, 22); gr.addColorStop(0, k.cab); gr.addColorStop(1, "#b0bec5"); g.fillStyle = gr; g.fillRect(-11, 1, 22, 20);
-  g.fillStyle = "#0d2a40"; g.fillRect(-10, 2, 20, 4); g.fillStyle = "rgba(130,220,255,.75)"; for (let i = -9; i < 9; i += 4.5) g.fillRect(i, 2.5, 3.2, 3);
-  g.fillStyle = "#cfd8dc"; g.fillRect(-7, 8, 14, 9); g.fillStyle = "#90a4ae"; g.fillRect(-7, 8, 14, 1.5);
-  // Radar
-  g.save(); g.translate(0, 12); g.rotate(t * 3); g.fillStyle = "#eceff1"; g.fillRect(-5, -1, 10, 2); g.restore();
-  // Schornstein
-  g.fillStyle = k.hull; g.beginPath(); g.ellipse(0, 20, 4.5, 3.5, 0, 0, 6.28); g.fill(); g.fillStyle = "#212121"; g.beginPath(); g.ellipse(0, 20, 2.6, 2, 0, 0, 6.28); g.fill();
-  // Positionslichter
-  const bl = (Math.sin(t * 5) > 0) ? 1 : .35;
-  g.fillStyle = `rgba(255,60,60,${bl})`; g.beginPath(); g.arc(-15, -6, 1.6, 0, 6.28); g.fill();
-  g.fillStyle = `rgba(80,255,120,${bl})`; g.beginPath(); g.arc(15, -6, 1.6, 0, 6.28); g.fill();
-  g.restore();
-}
-function drawDrone(g, d, t) {
-  g.save(); g.translate(d.x, d.y);
-  g.fillStyle = "rgba(0,10,25,.3)"; g.beginPath(); g.ellipse(6, 14, 11, 6, 0, 0, 6.28); g.fill();
-  g.rotate(d.a);
-  g.strokeStyle = "#455a64"; g.lineWidth = 2; g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke();
-  for (const [x, y] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) { g.fillStyle = "rgba(220,240,255,.35)"; g.beginPath(); g.arc(x, y, 6, 0, 6.28); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = .8; g.beginPath(); const r = t * 40; g.moveTo(x + Math.cos(r) * 6, y + Math.sin(r) * 6); g.lineTo(x - Math.cos(r) * 6, y - Math.sin(r) * 6); g.stroke(); }
-  g.fillStyle = "#ffb300"; g.beginPath(); g.roundRect ? g.roundRect(-5, -6, 10, 12, 3) : g.rect(-5, -6, 10, 12); g.fill();
-  g.fillStyle = d.carry.length ? "#4fc3f7" : "#263238"; g.fillRect(-3, -3, 6, 6);
-  g.fillStyle = (Math.sin(t * 8 + d.x) > 0) ? "#ff5252" : "#7f0000"; g.beginPath(); g.arc(0, -6, 1.5, 0, 6.28); g.fill();
-  g.restore();
-}
-function drawAnimal(g, a, t) {
-  g.save(); g.translate(a.x, a.y); g.rotate(a.a);
-  if (a.type === "pingu") {
-    g.fillStyle = "#111"; g.beginPath(); g.ellipse(0, 0, 6, 9, 0, 0, 6.28); g.fill();
-    g.fillStyle = "#fff"; g.beginPath(); g.ellipse(0, 1.5, 4, 6.5, 0, 0, 6.28); g.fill();
-    g.fillStyle = "#ffa000"; g.beginPath(); g.moveTo(-1.5, -8); g.lineTo(1.5, -8); g.lineTo(0, -11); g.fill();
-    g.fillStyle = "#111"; const f = Math.sin(t * 14) * .5; g.save(); g.translate(-6, 0); g.rotate(f); g.fillRect(-1.5, -1, 2, 6); g.restore(); g.save(); g.translate(6, 0); g.rotate(-f); g.fillRect(-.5, -1, 2, 6); g.restore();
-  } else {
-    g.fillStyle = "#9e9e9e"; g.beginPath(); g.ellipse(0, 0, 6, 12, 0, 0, 6.28); g.fill();
-    g.fillStyle = "#bdbdbd"; g.beginPath(); g.arc(0, -9, 5, 0, 6.28); g.fill();
-    g.fillStyle = "#212121"; g.beginPath(); g.arc(-2, -10.5, .9, 0, 6.28); g.arc(2, -10.5, .9, 0, 6.28); g.fill();
-    g.fillStyle = "#757575"; g.beginPath(); g.moveTo(-4, 11); g.lineTo(0, 15 + Math.sin(t * 10) * 2); g.lineTo(4, 11); g.fill();
-  }
-  g.restore();
-  if (a.t < 1.6) { g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff59d"; g.strokeStyle = "#000"; g.lineWidth = 3; g.strokeText("+1 ⭐ gerettet!", a.x, a.y - 22 - a.t * 10); g.fillText("+1 ⭐ gerettet!", a.x, a.y - 22 - a.t * 10); }
-}
-
-// ================== Ton & Vibration ==================
-let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
-let lastSnd = {};
-function snd(type) {
-  if (!S.sound || !AC) return;
-  const now = AC.currentTime; if (lastSnd[type] && now - lastSnd[type] < (type === "crunch" ? .09 : .04)) return; lastSnd[type] = now;
-  const o = AC.createGain(); o.connect(AC.destination);
-  if (type === "crunch" || type === "break") {
-    const len = type === "break" ? .35 : .08, buf = AC.createBuffer(1, AC.sampleRate * len, AC.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, type === "break" ? 2 : 3);
-    const s = AC.createBufferSource(); s.buffer = buf; const f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = type === "break" ? 1800 : 2600; f.Q.value = .8;
-    s.connect(f); f.connect(o); o.gain.value = type === "break" ? .35 : .12; s.start();
-  } else {
-    const osc = AC.createOscillator(); osc.type = type === "coin" ? "triangle" : "sine";
-    const f0 = { pick: 880, coin: 1320, buy: 520, star: 990 }[type] || 600;
-    osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f0 * (type === "buy" ? 2 : 1.5), now + .12);
-    o.gain.setValueAtTime(.12, now); o.gain.exponentialRampToValueAtTime(.001, now + .2); osc.connect(o); osc.start(now); osc.stop(now + .22);
-  }
-}
-function vib(ms) { if (S.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
-
-// ================== Effekte ==================
-function shatter(b, big) {
-  const z = ZONES[S.zone], n = big ? 60 : 12;
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = rnd(40, big ? 300 : 160); parts.push({ x: b.x + Math.cos(a) * b.r * .4, y: b.y + Math.sin(a) * b.r * .4, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: rnd(3, big ? 14 : 8), rot: Math.random() * 6, vr: rnd(-8, 8), life: rnd(.6, 1.2), t: 0, col: z.ice[Math.floor(Math.random() * 3)], kind: "shard" }); }
-  for (let i = 0; i < (big ? 4 : 1); i++) parts.push({ x: b.x, y: b.y, r: b.r * .6, life: .7 + i * .2, t: 0, kind: "ring" });
-}
-function spray(x, y, a) { for (let i = 0; i < 2; i++) { const aa = a + rnd(-1.2, 1.2), s = rnd(60, 160); parts.push({ x, y, vx: Math.sin(aa) * s, vy: -Math.cos(aa) * s, r: rnd(1.5, 3.5), life: rnd(.3, .6), t: 0, kind: "spray" }); } }
-function floatTxt(x, y, txt, col) { floaters.push({ x, y, txt, col: col || "#fff59d", t: 0 }); }
-let toastT = 0;
-function toast(msg, sec) { const t = $("toast"); t.innerHTML = msg; t.classList.add("on"); toastT = sec || 2.2; }
-
-// ================== Spiellogik ==================
-let storm = 0, stormNext = rnd(150, 240), coinAcc = 0, coinT = 0, procT = 0, unloadT = 0, autosave = 0, helpT = 0, time = 0;
-function addDrone() { drones.push({ x: DOCK.x + rnd(-40, 40), y: DOCK.y + rnd(-20, 20), a: 0, st: "seek", tgt: -1, carry: [] }); }
-function breakBlock(b, byDrone) {
-  b.alive = false; b.resp = rnd(70, 120);
-  shatter(b, !!b.boss); snd("break"); if (!byDrone) vib(b.boss ? 400 : 25);
-  if (b.boss) {
-    S.boss = true; const prize = 5000000 * up("wert"); S.money += prize; S.total += prize; S.stars += 10;
-    if (!S.skins.includes("wiking")) S.skins.push("wiking");
-    toast("🏆 Das Wikingerschiff ist frei!<br>+" + fmt(prize) + " 💰 · +10 ⭐<br>Neuer Skin: Wikinger-Drache", 5);
-    for (let i = 0; i < 30; i++) items.push({ x: b.x + rnd(-100, 100), y: b.y + rnd(-100, 100), type: Math.random() < .3 ? "krone" : "gold", t: rnd(0, 6), vx: rnd(-50, 50), vy: rnd(-50, 50) });
-    save(); return [];
-  }
-  const mult = storm > 0 ? 2 : 1, out = [];
-  for (let m = 0; m < mult; m++) for (const t of b.drops) out.push(t);
-  if (b.animal) { animals.push({ x: b.x, y: b.y, type: b.animal, a: Math.random() * 6.28, t: 0 }); S.stars++; S.rescued++; snd("star"); b.animal = null; }
-  if (!byDrone) for (const t of out) { const a = Math.random() * 6.28; items.push({ x: b.x, y: b.y, type: t, t: Math.random() * 6, vx: Math.cos(a) * rnd(40, 90), vy: Math.sin(a) * rnd(40, 90) }); }
-  return out;
-}
-function step(dt) {
-  time += dt;
-  const z = ZONES[S.zone], cap = up("cargo"), dps = up("bug");
-  // --- Steuerung ---
-  let tx = 0, ty = 0, mag = 0;
-  if (joy.on) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { mag = Math.min(1, d / 55); tx = dx / d; ty = dy / d; } }
-  if (mag > 0) { const ta = Math.atan2(tx, -ty); let da = ta - ship.a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; ship.a += clamp(da, -4.2 * dt, 4.2 * dt); }
-  let target = up("motor") * mag; if (ship.contact > 0) target *= 0.42;
-  ship.sp = lerp(ship.sp, target, 1 - Math.exp(-3 * dt));
-  const hx = Math.sin(ship.a), hy = -Math.cos(ship.a);
-  ship.x += hx * ship.sp * dt; ship.y += hy * ship.sp * dt;
-  ship.x = clamp(ship.x, 25, WW - 25); ship.y = clamp(ship.y, 30, 2420);
-  // --- Kollision mit Eis ---
-  ship.contact = Math.max(0, ship.contact - dt);
-  const bx = ship.x + hx * 26, by = ship.y + hy * 26;
-  near(ship.x, ship.y, 190, (b) => {
-    if (!b.alive) return;
-    for (const [cx, cy, cr] of [[ship.x, ship.y + 0, 18], [ship.x + hx * 14, ship.y + hy * 14, 17], [bx, by, 12]]) {
-      const dx = cx - b.x, dy = cy - b.y, d = Math.hypot(dx, dy) || 1, md = cr + b.r * (b.boss ? .92 : .78);
-      if (d < md) { const push = (md - d); ship.x += dx / d * push; ship.y += dy / d * push; }
-    }
-    const d2 = Math.hypot(bx - b.x, by - b.y);
-    if (d2 < 14 + b.r * (b.boss ? .95 : .9) + 6) {
-      b.hp -= dps * dt; b.hit = .12; ship.contact = .15; ship.shake = .12;
-      if (Math.random() < .5) spray(bx, by, ship.a); snd("crunch");
-      if (b.hp <= 0) breakBlock(b, false);
-    }
-  });
-  for (const g of bergs) { const dx = ship.x - g.x, dy = ship.y - g.y, d = Math.hypot(dx, dy) || 1, md = g.r * .86 + 20; if (d < md) { ship.x += dx / d * (md - d); ship.y += dy / d * (md - d); if (ship.sp > 80) { vib(30); ship.shake = .25; } ship.sp *= .5; } }
-  // --- Kielwasser ---
-  if (ship.sp > 20 && (wake.length === 0 || time - wake[wake.length - 1].t > .04)) wake.push({ x: ship.x - hx * 30, y: ship.y - hy * 30, a: ship.a, t: time });
-  while (wake.length && time - wake[0].t > 1.6) wake.shift();
-  // --- Funde einsammeln ---
-  const mr = up("magnet");
-  for (let i = items.length - 1; i >= 0; i--) {
-    const it = items[i]; it.t += dt;
-    it.x += it.vx * dt; it.y += it.vy * dt; it.vx *= Math.pow(.15, dt); it.vy *= Math.pow(.15, dt);
-    const d = Math.hypot(ship.x - it.x, ship.y - it.y);
-    if (S.cargo.length < cap && d < mr) {
-      const pull = 420 * (1 - d / mr) + 120; it.x += (ship.x - it.x) / d * pull * dt; it.y += (ship.y - it.y) / d * pull * dt;
-      if (d < 20) { S.cargo.push(it.type); items.splice(i, 1); snd("pick"); if (S.cargo.length >= cap) { toast("📦 Laderaum voll!<br>Fahr zurück zur Station."); vib(60); } }
-    }
-  }
-  if (items.length > 400) items.splice(0, items.length - 400);
-  // --- Entladen an der Station ---
-  const inDock = Math.hypot(ship.x - DOCK.x, ship.y - DOCK.y) < DOCK.r;
-  unloadT -= dt;
-  if (inDock && S.cargo.length && unloadT <= 0) { unloadT = .045; const t = S.cargo.pop(); flyers.push({ x: ship.x, y: ship.y, sx: ship.x, sy: ship.y, tx: STORE.x + rnd(-14, 14), ty: STORE.y - 10, type: t, t: 0 }); }
-  for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt * 2.2; const k = Math.min(1, f.t); f.x = lerp(f.sx, f.tx, k); f.y = lerp(f.sy, f.ty, k) - Math.sin(k * Math.PI) * 60; if (k >= 1) { S.storage.push(f.type); flyers.splice(i, 1); } }
-  // --- Fabrik ---
-  procT += dt * up("fabrik");
-  while (procT >= 1 && S.storage.length) { procT -= 1; const t = S.storage.shift(); const v = ITEMS[t].val * up("wert"); S.money += v; S.total += v; coinAcc += v; }
-  if (!S.storage.length) procT = Math.min(procT, 1);
-  coinT -= dt; if (coinAcc > 0 && coinT <= 0) { floatTxt(FACT.x + rnd(-20, 20), FACT.y - 60, "+" + fmt(coinAcc)); coinAcc = 0; coinT = .35; snd("coin"); }
-  // --- Drohnen ---
-  const ddps = dps * .35;
-  for (const d of drones) {
-    let gx, gy;
-    if (d.st === "seek") {
-      let best = -1, bd = 1e9; const cnt = Math.min(blocks.length, 80);
-      for (let k = 0; k < cnt; k++) { const i = Math.floor(Math.random() * blocks.length), b = blocks[i]; if (!b.alive || b.boss) continue; const dd = Math.hypot(b.x - d.x, b.y - d.y) + Math.abs(b.y - 2100) * .3; if (dd < bd) { bd = dd; best = i; } }
-      if (best >= 0) { d.tgt = best; d.st = "fly"; }
-    }
-    if (d.st === "fly" || d.st === "work") { const b = blocks[d.tgt]; if (!b || !b.alive) { d.st = d.carry.length ? "home" : "seek"; continue; } gx = b.x; gy = b.y - 6;
-      if (Math.hypot(gx - d.x, gy - d.y) < 8) { d.st = "work"; b.hp -= ddps * dt; b.hit = .1; if (Math.random() < .2) spray(b.x, b.y, Math.random() * 6); if (b.hp <= 0) { const got = breakBlock(b, true); for (const t of got) { if (d.carry.length < 4) d.carry.push(t); else items.push({ x: b.x, y: b.y, type: t, t: 0, vx: rnd(-60, 60), vy: rnd(-60, 60) }); } d.st = d.carry.length >= 4 ? "home" : "seek"; } }
-    }
-    if (d.st === "home") { gx = STORE.x; gy = STORE.y - 30; if (Math.hypot(gx - d.x, gy - d.y) < 10) { S.storage.push(...d.carry); d.carry = []; d.st = "seek"; } }
-    if (gx !== undefined) { const dx = gx - d.x, dy = gy - d.y, dd = Math.hypot(dx, dy) || 1, sp = 170; if (dd > 6) { d.x += dx / dd * Math.min(dd, sp * dt); d.y += dy / dd * Math.min(dd, sp * dt); d.a = lerp(d.a, Math.atan2(dx, -dy), .1); } }
-  }
-  // --- Eis friert nach ---
-  for (const b of blocks) { if (b.hit > 0) b.hit -= dt; if (!b.alive && !b.boss) { b.resp -= dt; if (b.resp <= 0 && Math.hypot(ship.x - b.x, ship.y - b.y) > b.r + 60) { b.alive = true; b.hp = b.max; const R = Math.random; b.drops = b.drops.map(() => pickItem(z, R)); if (R() < .03) b.animal = R() < .5 ? "pingu" : "robbe"; } } }
-  // --- Tiere ---
-  for (let i = animals.length - 1; i >= 0; i--) { const a = animals[i]; a.t += dt; a.x += Math.sin(a.a) * 60 * dt; a.y -= Math.cos(a.a) * 60 * dt; a.a += Math.sin(time * 2 + i) * dt; if (a.t > 6) animals.splice(i, 1); }
-  // --- Partikel ---
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t > p.life) { parts.splice(i, 1); continue; } if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(.08, dt); p.vy *= Math.pow(.08, dt); } if (p.rot !== undefined) p.rot += p.vr * dt; }
-  for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t += dt; if (f.t > 1.3) floaters.splice(i, 1); }
-  // --- Schneesturm-Event ---
-  if (storm > 0) { storm -= dt; if (storm <= 0) { $("banner").textContent = ""; stormNext = rnd(180, 300); } else $("banner").textContent = "🌨️ Schneesturm! Doppelte Funde – noch " + Math.ceil(storm) + " s"; }
-  else { stormNext -= dt; if (stormNext <= 0) startStorm(); }
-  if (storm > 0) { for (let i = 0; i < 4; i++) if (snow.length < 260) snow.push({ x: Math.random() * W, y: -10, vx: rnd(-80, -30), vy: rnd(80, 200), r: rnd(1, 3.2) }); }
-  for (let i = snow.length - 1; i >= 0; i--) { const s = snow[i]; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y > H + 10 || s.x < -10) snow.splice(i, 1); }
-  ship.shake = Math.max(0, ship.shake - dt);
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $("toast").classList.remove("on"); }
-  if (helpT > 0) { helpT -= dt; if (helpT <= 0) $("help").style.opacity = 0; }
-  autosave += dt; if (autosave > 5) { autosave = 0; save(); }
-}
-function startStorm() { storm = 30; toast("🌨️ Schneesturm!<br>30 Sekunden doppelte Funde!"); }
-
-// ================== Zeichnen ==================
-let camX = DOCK.x, camY = DOCK.y - 120;
-function render() {
-  const z = ZONES[S.zone], vw = W / SC, vh = H / SC;
-  camX = lerp(camX, ship.x, .12); camY = lerp(camY, ship.y - vh * .08, .12);
-  camX = clamp(camX, vw / 2, WW - vw / 2); camY = clamp(camY, vh / 2 - 60, WH - vh / 2 + 40);
-  let shx = 0, shy = 0; if (ship.shake > 0) { shx = rnd(-2, 2); shy = rnd(-2, 2); }
-  const x0 = camX - vw / 2, y0 = camY - vh / 2;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // Wasser
-  const wg = ctx.createLinearGradient(0, 0, 0, cv.height); wg.addColorStop(0, z.water[1]); wg.addColorStop(1, z.water[0]); ctx.fillStyle = wg; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(PX, 0, 0, PX, (-x0 + shx) * PX, (-y0 + shy) * PX);
-  const T = 300;
-  for (let layer = 0; layer < 2; layer++) {
-    const ox = (time * (layer ? 9 : -6)) % T, oy = (time * (layer ? 5 : 3)) % T;
-    ctx.globalAlpha = layer ? .7 : 1;
-    for (let tx = Math.floor((x0 - ox) / T) * T + ox - T; tx < x0 + vw + T; tx += T) for (let ty = Math.floor((y0 - oy) / T) * T + oy - T; ty < y0 + vh + T; ty += T) ctx.drawImage(waterTile, tx, ty, T, T);
-  }
-  ctx.globalAlpha = 1;
-  // Land & Station
-  drawStation(z);
-  // Kielwasser
-  if (wake.length > 1) { ctx.lineCap = "round"; for (let i = 1; i < wake.length; i++) { const w = wake[i], age = time - w.t, al = Math.max(0, 1 - age / 1.6); const sp = 8 + age * 22; const px = Math.cos(w.a), py = Math.sin(w.a); ctx.strokeStyle = `rgba(255,255,255,${al * .5})`; ctx.lineWidth = 3 + age * 3; ctx.beginPath(); ctx.moveTo(wake[i - 1].x + px * sp, wake[i - 1].y + py * sp); ctx.lineTo(w.x + px * sp, w.y + py * sp); ctx.moveTo(wake[i - 1].x - px * sp, wake[i - 1].y - py * sp); ctx.lineTo(w.x - px * sp, w.y - py * sp); ctx.stroke(); ctx.fillStyle = `rgba(255,255,255,${al * .12})`; ctx.beginPath(); ctx.arc(w.x, w.y, sp * .8, 0, 6.28); ctx.fill(); } }
-  // Eisberge
-  for (const g of bergs) { if (g.x + 160 < x0 || g.x - 160 > x0 + vw || g.y + 160 < y0 || g.y - 160 > y0 + vh) continue; const s = bergSpr[g.v], sc = g.r / 125; ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot); ctx.drawImage(s.c, -s.size / 2 * sc, -s.size / 2 * sc, s.size * sc, s.size * sc); ctx.restore(); }
-  // Eisschollen
-  for (const b of blocks) {
-    if (!b.alive || b.x + 60 < x0 || b.x - 60 > x0 + vw || b.y + 60 < y0 || b.y - 60 > y0 + vh) continue;
-    if (b.boss) { const s = bossSpr; ctx.save(); ctx.translate(b.x + (b.hit > 0 ? rnd(-2, 2) : 0), b.y); ctx.drawImage(s.c, -s.s / 2, -s.s / 2, s.s, s.s); drawCracks(b, 0, 4.2); ctx.restore();
-      const w = 200; ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(b.x - w / 2, b.y - 175, w, 14); ctx.fillStyle = "#ff7043"; ctx.fillRect(b.x - w / 2 + 2, b.y - 173, (w - 4) * Math.max(0, b.hp / b.max), 10);
-      ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.fillText("Eingefrorenes Wikingerschiff", b.x, b.y - 182); continue; }
-    const s = iceSpr[b.v], sc = b.r / 40;
-    ctx.save(); ctx.translate(b.x + (b.hit > 0 ? rnd(-1.5, 1.5) : 0), b.y); ctx.rotate(b.rot);
-    ctx.drawImage(s.c, -s.size / 2 * sc, -s.size / 2 * sc, s.size * sc, s.size * sc);
-    const sp = b.drops.find(t => t === BEST);
-    if (sp || b.animal) { ctx.globalAlpha = .42; if (b.animal) { ctx.rotate(-b.rot); drawAnimal(ctx, { x: 0, y: 0, a: 0, type: b.animal, t: 9 }, 0); } else { const is = itemSpr[sp]; ctx.drawImage(is.c, -11, -11, 22, 22); } ctx.globalAlpha = 1; }
-    if (b.hp < b.max) drawCracks(b, b.v, sc);
-    if (b.hit > 0) { ctx.fillStyle = `rgba(255,255,255,${b.hit * 2.5})`; ctx.beginPath(); ctx.arc(0, 0, b.r * .8, 0, 6.28); ctx.fill(); }
-    ctx.restore();
-  }
-  // Funde
-  for (const it of items) { const s = itemSpr[it.type], bob = Math.sin(it.t * 3) * 2; ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.ellipse(it.x, it.y + 6, 10 + Math.sin(it.t * 3), 4, 0, 0, 6.28); ctx.fill(); ctx.drawImage(s.c, it.x - 13, it.y - 13 + bob, 26, 26); }
-  for (const f of flyers) { const s = itemSpr[f.type]; ctx.drawImage(s.c, f.x - 11, f.y - 11, 22, 22); }
-  for (const a of animals) drawAnimal(ctx, a, time);
-  // Greifarm-Radius
-  if (S.cargo.length < up("cargo")) { ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(ship.x, ship.y, up("magnet"), 0, 6.28); ctx.stroke(); ctx.setLineDash([]); }
-  drawShip(ctx, ship.x, ship.y, ship.a, time);
-  // Schornsteinrauch
-  if (Math.random() < .5) parts.push({ x: ship.x - Math.sin(ship.a) * 20, y: ship.y + Math.cos(ship.a) * 20, vx: rnd(-8, 8) - Math.sin(ship.a) * 20, vy: rnd(-8, 8) + Math.cos(ship.a) * 20, r: rnd(3, 5), life: 1.4, t: 0, kind: "smoke" });
-  for (const d of drones) drawDrone(ctx, d, time);
-  // Partikel
-  for (const p of parts) {
-    const k = p.t / p.life;
-    if (p.kind === "shard") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = 1 - k; ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(0, -p.r); ctx.lineTo(p.r * .7, p.r * .5); ctx.lineTo(-p.r * .6, p.r * .6); ctx.closePath(); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = .6; ctx.stroke(); ctx.restore(); }
-    else if (p.kind === "ring") { ctx.globalAlpha = (1 - k) * .7; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 * (1 - k) + .5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + k * 50, 0, 6.28); ctx.stroke(); }
-    else if (p.kind === "spray") { ctx.globalAlpha = 1 - k; ctx.fillStyle = "#e1f5fe"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
-    else if (p.kind === "smoke") { ctx.globalAlpha = (1 - k) * .35; ctx.fillStyle = "#cfd8dc"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + k * 9, 0, 6.28); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  // Geld-Texte
-  ctx.textAlign = "center"; ctx.font = "800 16px system-ui,sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,.7)";
-  for (const f of floaters) { ctx.globalAlpha = 1 - f.t / 1.3; ctx.strokeText(f.txt, f.x, f.y - f.t * 40); ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y - f.t * 40); }
-  ctx.globalAlpha = 1;
-  // Bildschirm-Ebene
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (z.night) drawAurora();
-  // Pfeil zur Station
-  if (S.cargo.length >= up("cargo")) {
-    const sx = (DOCK.x - x0) * SC, sy = (DOCK.y - y0) * SC;
-    if (sx < 0 || sx > W || sy < 0 || sy > H) { const cx = W / 2, cy = H / 2, a = Math.atan2(sy - cy, sx - cx); const ex = clamp(cx + Math.cos(a) * W, 40, W - 40), ey = clamp(cy + Math.sin(a) * H, 150, H - 120); ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); const p = 1 + Math.sin(time * 6) * .12; ctx.scale(p, p); ctx.fillStyle = "#ffb74d"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -16); ctx.lineTo(-4, 0); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  }
-  // Schnee
-  if (snow.length) { ctx.fillStyle = "rgba(255,255,255,.85)"; for (const s of snow) { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); } ctx.fillStyle = "rgba(220,235,255,.12)"; ctx.fillRect(0, 0, W, H); }
-  // Joystick
-  if (joy.on) { ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 55, 0, 6.28); ctx.stroke(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(d, 55); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(joy.ox + (d ? dx / d * m : 0), joy.oy + (d ? dy / d * m : 0), 24, 0, 6.28); ctx.fill(); }
-}
-function drawCracks(b, v, sc) {
-  const dmg = 1 - b.hp / b.max, set = crackSet[v] || crackSet[0], n = Math.ceil(dmg * set.length);
-  ctx.strokeStyle = "rgba(30,90,140,.7)"; ctx.lineWidth = 1.1 / Math.max(sc, .5) * (b.boss ? 3 : 1);
-  ctx.save(); ctx.scale(sc, sc);
-  for (let i = 0; i < n; i++) { const s = set[i]; ctx.beginPath(); s.forEach((p, k) => k ? ctx.lineTo(p[0] * 1.2, p[1] * 1.2) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
-  ctx.restore();
-}
-function drawAurora() {
-  ctx.save(); ctx.globalCompositeOperation = "lighter";
-  for (let k = 0; k < 3; k++) {
-    const col = k === 1 ? "rgba(180,80,255," : "rgba(60,255,170,";
-    ctx.beginPath(); const base = H * (.08 + k * .07);
-    for (let x = 0; x <= W; x += 12) { const y = base + Math.sin(x * .012 + time * .5 + k) * 26 + Math.sin(x * .03 - time * .8) * 10; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    for (let x = W; x >= 0; x -= 12) { const y = base + 90 + Math.sin(x * .01 + time * .4 + k * 2) * 30; ctx.lineTo(x, y); }
-    ctx.closePath(); const g = ctx.createLinearGradient(0, base - 20, 0, base + 110); g.addColorStop(0, col + "0)"); g.addColorStop(.3, col + ".16)"); g.addColorStop(1, col + "0)"); ctx.fillStyle = g; ctx.fill();
-  }
-  ctx.restore();
-}
-function drawStation(z) {
-  // Ufer / Schneeland
-  ctx.save();
-  ctx.beginPath(); ctx.moveTo(0, 2440); for (let x = 0; x <= WW; x += 40) ctx.lineTo(x, 2440 + Math.sin(x * .02) * 8 + (Math.abs(x - 600) < 140 ? 30 : 0)); ctx.lineTo(WW, WH + 100); ctx.lineTo(0, WH + 100); ctx.closePath();
-  ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.save(); ctx.translate(0, -8); ctx.fill(); ctx.restore();
-  const lg = ctx.createLinearGradient(0, 2440, 0, WH); lg.addColorStop(0, "#f5fbff"); lg.addColorStop(1, "#c5dbea"); ctx.fillStyle = lg; ctx.fill();
-  ctx.strokeStyle = "rgba(120,170,210,.6)"; ctx.lineWidth = 2; ctx.stroke();
-  // Steg
-  ctx.fillStyle = "#6d4c41"; ctx.fillRect(560, 2380, 80, 90); ctx.strokeStyle = "#4e342e"; ctx.lineWidth = 1; for (let y = 2384; y < 2470; y += 8) { ctx.beginPath(); ctx.moveTo(560, y); ctx.lineTo(640, y); ctx.stroke(); }
-  ctx.fillStyle = "#3e2723"; for (const [px, py] of [[562, 2382], [636, 2382], [562, 2420], [636, 2420]]) { ctx.beginPath(); ctx.arc(px, py, 4, 0, 6.28); ctx.fill(); }
-  // Anlegezone
-  ctx.setLineDash([10, 8]); ctx.lineDashOffset = -time * 20; ctx.strokeStyle = S.cargo.length ? "rgba(255,213,79,.95)" : "rgba(255,213,79,.5)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(DOCK.x, DOCK.y, DOCK.r, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + .2, bx = DOCK.x + Math.cos(a) * DOCK.r, by = DOCK.y + Math.sin(a) * DOCK.r + Math.sin(time * 2 + i) * 1.5; if (by > 2430) continue; ctx.fillStyle = i % 2 ? "#ff7043" : "#fff"; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 6.28); ctx.fill(); ctx.strokeStyle = "#333"; ctx.lineWidth = 1; ctx.stroke(); }
-  ctx.font = "800 14px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,236,179,.9)"; ctx.fillText("⚓ ENTLADEN", DOCK.x, DOCK.y - DOCK.r - 8);
-  // Förderband
-  const bx0 = 470, bx1 = 720, by = 2468;
-  ctx.fillStyle = "#37474f"; ctx.fillRect(bx0, by - 8, bx1 - bx0, 16); ctx.fillStyle = "#263238"; ctx.fillRect(bx0, by - 6, bx1 - bx0, 12);
-  ctx.strokeStyle = "#546e7a"; ctx.lineWidth = 1.5; for (let x = bx0 + ((time * 40) % 12); x < bx1; x += 12) { ctx.beginPath(); ctx.moveTo(x, by - 6); ctx.lineTo(x, by + 6); ctx.stroke(); }
-  if (S.storage.length) { const n = Math.min(10, S.storage.length); for (let i = 0; i < n; i++) { const t = S.storage[i], x = bx0 + ((time * 40 + i * 25) % (bx1 - bx0)); ctx.drawImage(itemSpr[t].c, x - 8, by - 9, 16, 16); } }
-  // Lager
-  ctx.fillStyle = "#90a4ae"; ctx.fillRect(STORE.x - 45, STORE.y - 30, 90, 70); ctx.fillStyle = "#607d8b"; ctx.fillRect(STORE.x - 45, STORE.y - 30, 90, 8);
-  ctx.fillStyle = "#455a64"; ctx.fillRect(STORE.x - 15, STORE.y + 10, 30, 30);
-  const pile = Math.min(18, S.storage.length); for (let i = 0; i < pile; i++) { const t = S.storage[S.storage.length - 1 - i], px = STORE.x - 30 + (i % 6) * 12, py = STORE.y - 14 - Math.floor(i / 6) * 9; ctx.drawImage(itemSpr[t].c, px - 8, py - 8, 16, 16); }
-  ctx.font = "700 11px system-ui,sans-serif"; ctx.fillStyle = "#263238"; ctx.fillText("LAGER " + S.storage.length, STORE.x, STORE.y + 55);
-  // Fabrik
-  const fx = FACT.x, fy = FACT.y;
-  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(fx - 52, fy - 38, 116, 92);
-  const fg = ctx.createLinearGradient(fx - 60, 0, fx + 60, 0); fg.addColorStop(0, "#b71c1c"); fg.addColorStop(1, "#7f0000"); ctx.fillStyle = fg; ctx.fillRect(fx - 60, fy - 45, 120, 90);
-  ctx.fillStyle = "#eceff1"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(fx - 60 + i * 30, fy - 45); ctx.lineTo(fx - 45 + i * 30, fy - 62); ctx.lineTo(fx - 30 + i * 30, fy - 45); ctx.closePath(); ctx.fill(); }
-  ctx.fillStyle = "#ffe082"; for (let i = 0; i < 4; i++) ctx.fillRect(fx - 52 + i * 28, fy - 30, 16, 12);
-  ctx.fillStyle = "#3e2723"; ctx.fillRect(fx - 12, fy + 15, 24, 30);
-  ctx.fillStyle = "#616161"; ctx.fillRect(fx + 38, fy - 95, 14, 50); ctx.fillStyle = "#fff"; ctx.fillRect(fx + 38, fy - 85, 14, 5);
-  if (S.storage.length) for (let i = 0; i < 3; i++) { const k = ((time * .6 + i / 3) % 1); ctx.globalAlpha = (1 - k) * .5; ctx.fillStyle = "#eceff1"; ctx.beginPath(); ctx.arc(fx + 45 + k * 20, fy - 100 - k * 50, 6 + k * 14, 0, 6.28); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  ctx.font = "800 12px system-ui,sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText("FABRIK", fx, fy + 8);
-  // Lagerfeuer-Deko: Tannen
-  for (const [tx, ty] of [[120, 2520], [190, 2560], [1040, 2530], [1110, 2575], [300, 2580], [900, 2585]]) { ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(tx + 6, ty + 16, 18, 6, 0, 0, 6.28); ctx.fill(); for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? "#2e7d32" : "#1b5e20"; ctx.beginPath(); ctx.moveTo(tx, ty - 40 + k * 12); ctx.lineTo(tx + 18 - k * 2, ty - 10 + k * 10); ctx.lineTo(tx - 18 + k * 2, ty - 10 + k * 10); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(tx, ty - 40 + k * 12); ctx.lineTo(tx + 8, ty - 28 + k * 12); ctx.lineTo(tx - 8, ty - 28 + k * 12); ctx.closePath(); ctx.fill(); } }
-  ctx.restore();
-}
-
-// ================== HUD & Menüs ==================
-let hudCache = "";
-function hud() {
-  const cap = up("cargo"), c = S.cargo.length, h = S.money + "|" + S.stars + "|" + c + "|" + cap + "|" + S.zone;
-  if (h === hudCache) return; hudCache = h;
-  $("money").textContent = "💰 " + fmt(S.money); $("stars").textContent = "⭐ " + S.stars;
-  $("cargoBar").style.width = (c / cap * 100) + "%"; $("cargoBar").classList.toggle("full", c >= cap);
-  $("cargoTxt").textContent = c >= cap ? "📦 Voll! Zurück zur Station" : "Laderaum " + c + " / " + cap;
-  $("zoneName").textContent = "🧭 Zone " + (S.zone + 1) + ": " + ZONES[S.zone].name;
-  const canUp = Object.keys(UPS).some(k => S.lv[k] < UPS[k].max && S.money >= upCost(k));
-  $("btnUp").classList.toggle("dot", canUp);
-  const nz = S.unlocked.indexOf(false); $("btnZone").classList.toggle("dot", nz > 0 && S.money >= ZONES[nz].cost);
-}
-let openPanel = null;
-function sheet(html, name) { $("panel").innerHTML = html; $("sheet").classList.add("on"); openPanel = name; }
-function closeSheet() { $("sheet").classList.remove("on"); openPanel = null; }
-$("sheet").addEventListener("pointerdown", e => { if (e.target.id === "sheet") closeSheet(); });
-$("panel").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return; audio();
-  const act = b.dataset.act, k = b.dataset.k;
-  if (act === "close") return closeSheet();
-  if (act === "up") { const c = upCost(k); if (S.money >= c && S.lv[k] < UPS[k].max) { S.money -= c; S.lv[k]++; snd("buy"); vib(20); if (k === "drohnen") addDrone(); save(); } return showUpgrades(); }
-  if (act === "zone") { const i = +k; if (S.unlocked[i]) { travel(i); closeSheet(); } else if (S.money >= ZONES[i].cost && S.unlocked[i - 1]) { S.money -= ZONES[i].cost; S.unlocked[i] = true; snd("buy"); travel(i); closeSheet(); toast("🧭 Neue Zone freigeschaltet:<br>" + ZONES[i].name, 3); } else showZones(); return; }
-  if (act === "skin") { const s = SKINS.find(x => x.id === k); if (S.skins.includes(k)) S.skin = k; else if (s.cost > 0 && S.stars >= s.cost) { S.stars -= s.cost; S.skins.push(k); S.skin = k; snd("buy"); } save(); return showShips(); }
-  if (act === "sound") { S.sound = !S.sound; save(); return showMenu(); }
-  if (act === "vib") { S.vib = !S.vib; save(); return showMenu(); }
-  if (act === "update") { if (AND && AND.checkUpdate) AND.checkUpdate(); else toast("Updates gibt es nur in der App."); return; }
-  if (act === "reset") { if (b.dataset.sure) { localStorage.removeItem(SAVE_KEY); S = freshSave(); save(); location.reload(); } else { b.dataset.sure = 1; b.textContent = "Wirklich löschen?"; } return; }
-  if (act === "t") testAction(k);
-});
-function showUpgrades() {
-  let h = `<h2>⬆️ Ausbau <button data-act="close">✕</button></h2>`;
-  for (const k in UPS) {
-    const u = UPS[k], lv = S.lv[k], mx = lv >= u.max, c = upCost(k);
-    h += `<div class="card"><div class="ic">${u.ic}</div><div class="tx"><b>${u.name}</b> · Stufe ${lv}<br><small>${u.desc}</small><br>${u.show(u.eff(lv))}${mx ? "" : " → <b>" + u.show(u.eff(lv + 1)) + "</b>"}</div>
-      <button class="buy" data-act="up" data-k="${k}" ${mx || S.money < c ? "disabled" : ""}>${mx ? "MAX" : "💰 " + fmt(c)}</button></div>`;
-  }
-  sheet(h, "up");
-}
-function showZones() {
-  let h = `<h2>🗺️ Zonen <button data-act="close">✕</button></h2>`;
-  ZONES.forEach((z, i) => {
-    const un = S.unlocked[i], here = S.zone === i, prev = i === 0 || S.unlocked[i - 1];
-    const loot = z.items.map(x => ITEMS[x[0]].name).join(", ");
-    h += `<div class="card"><div class="ic">${["🧊", "🏔️", "🌌", "🦣", "🛡️"][i]}</div><div class="tx"><b>${i + 1}. ${z.name}</b><br><small>Eis: ${fmt(z.hp)} · Funde: ${loot}${z.boss ? " · Boss: Wikingerschiff" : ""}</small></div>`;
-    if (here) h += `<button class="buy blue" disabled>Hier</button>`;
-    else if (un) h += `<button class="buy blue" data-act="zone" data-k="${i}">Hinfahren</button>`;
-    else h += `<button class="buy" data-act="zone" data-k="${i}" ${!prev || S.money < z.cost ? "disabled" : ""}>${prev ? "💰 " + fmt(z.cost) : "🔒"}</button>`;
-    h += `</div>`;
-  });
-  sheet(h, "zone");
-}
-function showShips() {
-  let h = `<h2>🚢 Werft <button data-act="close">✕</button></h2><div class="card"><div class="ic">🐧</div><div class="tx">Befreie eingefrorene Pinguine und Robben, um ⭐ zu bekommen. Du hast schon <b>${S.rescued}</b> Tiere gerettet.</div></div>`;
-  for (const s of SKINS) {
-    const own = S.skins.includes(s.id), act = S.skin === s.id;
-    h += `<div class="card"><div class="ic"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 2 Q29 10 27 30 Q17 33 7 30 Q5 10 17 2Z" fill="${s.hull}" stroke="${s.hull2}" stroke-width="2"/><rect x="11" y="16" width="12" height="9" fill="${s.cab}"/><path d="M8 18 L8 29 M26 18 L26 29" stroke="${s.stripe}" stroke-width="2"/></svg></div>
-      <div class="tx"><b>${s.name}</b><br><small>${s.cost < 0 ? "Belohnung für das Wikingerschiff" : s.cost === 0 ? "Standard" : s.cost + " ⭐"}</small></div>
-      <button class="buy ${own ? "blue" : "purple"}" data-act="skin" data-k="${s.id}" ${act || (!own && (s.cost < 0 || S.stars < s.cost)) ? "disabled" : ""}>${act ? "Aktiv" : own ? "Nehmen" : s.cost < 0 ? "🔒" : "⭐ " + s.cost}</button></div>`;
-  }
-  sheet(h, "ship");
-}
-function showMenu() {
-  const ver = AND && AND.version ? AND.version() : "Web";
-  sheet(`<h2>⚙️ Menü <button data-act="close">✕</button></h2>
-    <div class="card"><div class="ic">🔊</div><div class="tx"><b>Ton</b></div><button class="buy blue" data-act="sound">${S.sound ? "An" : "Aus"}</button></div>
-    <div class="card"><div class="ic">📳</div><div class="tx"><b>Vibration</b></div><button class="buy blue" data-act="vib">${S.vib ? "An" : "Aus"}</button></div>
-    <div class="card"><div class="ic">🔄</div><div class="tx"><b>Nach Update suchen</b><br><small>Version ${ver}${IS_TEST ? " (Test)" : ""}</small></div><button class="buy blue" data-act="update">Prüfen</button></div>
-    <div class="card"><div class="ic">📊</div><div class="tx"><b>Statistik</b><br><small>Insgesamt verdient: ${fmt(S.total)} 💰<br>Tiere gerettet: ${S.rescued}<br>Wikingerschiff: ${S.boss ? "befreit ✅" : "noch eingefroren"}</small></div></div>
-    <div class="card"><div class="ic">❓</div><div class="tx"><small>Zieh mit dem Finger, um zu steuern. Ramm das Eis, bis es bricht. Der Greifarm sammelt die Funde ein. Bring sie zur gelben Anlegezone – die Fabrik macht daraus Geld. Drohnen arbeiten auch, wenn das Spiel zu ist.</small></div></div>
-    <div class="card"><div class="ic">🗑️</div><div class="tx"><b>Spielstand löschen</b></div><button class="buy red" data-act="reset">Löschen</button></div>`, "menu");
-}
-function showTest() {
-  const t = (k, l) => `<button class="buy purple" style="margin:4px;min-width:46%" data-act="t" data-k="${k}">${l}</button>`;
-  sheet(`<h2>🧪 Test-Menü <button data-act="close">✕</button></h2><div style="display:flex;flex-wrap:wrap;justify-content:center">
-    ${t("m1", "+10 Tsd 💰")}${t("m2", "+1 Mio 💰")}${t("m3", "+1 Mrd 💰")}${t("st", "+25 ⭐")}${t("zones", "Alle Zonen frei")}${t("ups", "Ausbau +5 Stufen")}
-    ${t("cargo", "Laderaum füllen")}${t("storm", "Schneesturm starten")}${t("off", "1 h offline simulieren")}${t("respawn", "Eis sofort nachfrieren")}${t("boss", "Boss zurücksetzen")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
-}
-function testAction(k) {
-  if (k === "m1") S.money += 1e4; if (k === "m2") S.money += 1e6; if (k === "m3") S.money += 1e9; if (k === "st") S.stars += 25;
-  if (k === "zones") S.unlocked = S.unlocked.map(() => true);
-  if (k === "ups") { for (const u in UPS) { const o = S.lv[u]; S.lv[u] = Math.min(UPS[u].max, S.lv[u] + 5); if (u === "drohnen") for (let i = o; i < S.lv[u]; i++) addDrone(); } }
-  if (k === "cargo") { const z = ZONES[S.zone]; while (S.cargo.length < up("cargo")) S.cargo.push(pickItem(z, Math.random)); }
-  if (k === "storm") startStorm();
-  if (k === "off") { S.saved = Date.now() - 3600e3; offline(); }
-  if (k === "respawn") blocks.forEach(b => { if (!b.alive && !b.boss) b.resp = 0; });
-  if (k === "boss") { S.boss = false; buildZone(); }
-  if (k === "fps") { const f = $("fps"); f.style.display = f.style.display === "block" ? "none" : "block"; }
-  if (k === "reset") { localStorage.removeItem(SAVE_KEY); S = freshSave(); save(); location.reload(); return; }
-  save(); hudCache = ""; toast("🧪 erledigt", 1);
-}
-function travel(i) { S.zone = i; S.cargo = []; ship.x = DOCK.x; ship.y = DOCK.y; ship.a = 0; ship.sp = 0; camX = ship.x; camY = ship.y; buildZone(); save(); hudCache = ""; }
-function offline() {
-  const sec = Math.min(8 * 3600, (Date.now() - S.saved) / 1000), d = up("drohnen");
-  if (sec < 60 || d < 1) return;
-  const z = ZONES[S.zone]; let avg = 0, tot = 0; z.items.forEach(([t, w]) => { avg += ITEMS[t].val * w; tot += w; }); avg /= tot;
-  const perDrone = Math.min(up("bug") * .35 / z.hp, 1.5) * 1.6;   // Funde pro Sekunde je Drohne (geschätzt)
-  const gain = Math.floor(sec * d * perDrone * avg * up("wert") * .25);
-  if (gain <= 0) return;
-  S.money += gain; S.total += gain;
-  toast(`🛸 Während du weg warst (${Math.floor(sec / 3600)} h ${Math.floor(sec % 3600 / 60)} min),<br>haben deine Drohnen<br><b>${fmt(gain)} 💰</b> verdient!`, 5);
-}
-$("btnUp").onclick = () => { audio(); showUpgrades(); };
-$("btnZone").onclick = () => { audio(); showZones(); };
-$("btnShip").onclick = () => { audio(); showShips(); };
-$("btnMenu").onclick = () => { audio(); showMenu(); };
-$("btnTest").onclick = () => { audio(); showTest(); };
-if (IS_TEST) { $("btnTest").style.display = ""; $("testTag").style.display = "block"; }
-
-// ================== Eingabe ==================
-cv.addEventListener("pointerdown", e => { audio(); if (joy.on) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (!S.helpSeen) { S.helpSeen = true; helpT = 2.5; } });
-cv.addEventListener("pointermove", e => { if (joy.on && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
-const endJoy = e => { if (e.pointerId === joy.id) joy.on = false; };
-cv.addEventListener("pointerup", endJoy); cv.addEventListener("pointercancel", endJoy);
-document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else { offline(); last = performance.now(); } });
-window.addEventListener("resize", resize);
-// Zurück-Taste (Android) schließt Menüs
-window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } return false; };
-
-// ================== Hauptschleife ==================
-let last = performance.now(), fpsAcc = 0, fpsN = 0;
-function loop(now) {
-  let dt = (now - last) / 1000; last = now; if (dt > .1) dt = .1;
-  step(dt); render(); hud();
-  fpsAcc += dt; fpsN++; if (fpsAcc > .5) { $("fps").textContent = Math.round(fpsN / fpsAcc) + " FPS"; fpsAcc = 0; fpsN = 0; }
-  requestAnimationFrame(loop);
-}
-resize(); buildZone(); offline();
-if (S.helpSeen) $("help").style.opacity = 0; else helpT = 0;
-ship.x = DOCK.x; ship.y = DOCK.y - 20;
-requestAnimationFrame(loop);
-</script>
+<script type="module" src="main.js"></script>
 </body>
 </html>
