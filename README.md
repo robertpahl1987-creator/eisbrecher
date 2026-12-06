@@ -28,5 +28,5 @@ Extras: Schneesturm-Events (doppelte Funde), Pinguine und Robben retten (⭐ fü
 ## Technik
 
 - Spiel: `app/src/main/assets/index.html` (HTML5-Canvas, läuft auch im Browser – mit `?test=1` erscheint das Test-Menü)
-- Android-Hülle: WebView, zwei Produkt-Varianten `testapp` und `spiel`
+- Android-Hülle: WebView, zwei Produkt-Varianten `probe` und `spiel`
 - Build: GitHub Actions (`.github/workflows/build-apk.yml`) bei jedem Push auf `main`

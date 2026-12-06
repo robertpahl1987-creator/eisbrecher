@@ -19,11 +19,20 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Test-App und Spiel bauen
-        run: gradle --no-daemon assembleTestappRelease assembleSpielRelease
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleProbeRelease assembleSpielRelease 2>&1 | tee build.log
+      - name: Bau-Protokoll ablegen (bei Fehler)
+        if: failure()
+        run: |
+          mkdir logrepo && cd logrepo && git init -q && git checkout -q -b ci-log
+          tail -c 150000 ../build.log > build.log || echo fehlt > build.log
+          git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "CI ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-log
       - name: APKs umbenennen
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/testapp/release/*.apk out/Eisbrecher-Test.apk
+          cp app/build/outputs/apk/probe/release/*.apk out/Eisbrecher-Test.apk
           cp app/build/outputs/apk/spiel/release/*.apk out/Eisbrecher.apk
           ls -la out
       - uses: actions/upload-artifact@v4

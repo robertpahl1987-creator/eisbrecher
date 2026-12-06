@@ -32,7 +32,7 @@ android {
     // Zwei Apps aus einem Code: Test-App (nur für Robert) und Spiel (für andere)
     flavorDimensions 'art'
     productFlavors {
-        testapp {
+        probe {
             dimension 'art'
             applicationIdSuffix '.test'
             resValue 'string', 'app_name', 'Eisbrecher TEST'
