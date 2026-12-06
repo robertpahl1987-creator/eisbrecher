@@ -23,6 +23,7 @@ Beide Apps lassen sich gleichzeitig installieren und aktualisieren sich selbst.
 4. Ausbauen: Bug, Motor, Laderaum, Greifarm, Fließband, Veredelung, Drohnen
 5. Neue Zonen: Packeis-Bucht → Gletscherfjord → Nordlicht-Meer → Mammut-Graben → Ewiges Eis (Boss: Wikingerschiff)
 
+Werft: 5 Schiffsklassen (Polarfuchs bis Polarkönig) und Zubehör (Eissäge, Nitro, Heißwasser-Kanone, Suchscheinwerfer, Sonar, Hubschrauber, Lichterkette, Flagge).
 Extras: Ramm-Turbo ⚡, goldene Schollen mit Schätzen, tägliche Aufträge, Station ausbauen (Fabriken, Hafenkran, Großlager, Leuchtturm, Handelshaus),
 Personal (Kapitän mit Autopilot, Ingenieurin, Händler), Sammelalbum, Online-Rangliste, Musik und Geräusche, Tag-Nacht-Wechsel,
 Schneesturm-Events, Pinguine und Robben retten (⭐ für Schiffs-Skins), Drohnen verdienen auch offline.

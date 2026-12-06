@@ -84,3 +84,23 @@ export const STORE = { x: 455, y: 2505 }, FACT = { x: 760, y: 2505 };
 
 export const SB_URL = "https://qoatkmjobrlnqadsfmhs.supabase.co";
 export const SB_KEY = "sb_publishable_J84AUIbZnb_CZuak5SiKRg_f5nLkn1w";
+
+// Schiffsklassen: größer = stärker, mehr Laderaum, breiterer Bug (bricht mehrere Schollen auf einmal)
+export const SHIPS = [
+  { name: "Polarfuchs",   typ: "Kutter",               cost: 0,      scale: 1.0,  dmg: 1,   cargo: 1,   speed: 1,    desc: "Dein erstes Schiff – klein und wendig" },
+  { name: "Nordwind",     typ: "Eisbrecher",           cost: 25000,  scale: 1.22, dmg: 1.6, cargo: 1.5, speed: 1,    desc: "Breiterer Bug, Hubschrauber-Landeplatz" },
+  { name: "Arktika",      typ: "Großer Eisbrecher",    cost: 2e6,    scale: 1.45, dmg: 2.6, cargo: 2.2, speed: 1.05, desc: "Zwei Schornsteine, doppelte Kräne" },
+  { name: "Titan",        typ: "Atom-Eisbrecher",      cost: 4e8,    scale: 1.7,  dmg: 4.5, cargo: 3.2, speed: 1.1,  desc: "Atomantrieb – fast unaufhaltsam" },
+  { name: "Polarkönig",   typ: "Mega-Eisbrecher",      cost: 4e10,   scale: 2.0,  dmg: 8,   cargo: 5,   speed: 1.15, desc: "Das größte Schiff der Arktis" }
+];
+// Zubehör: wird einmal gekauft, ist am Schiff zu sehen und wirkt sofort
+export const ACC = {
+  saege:   { ic: "🪚", name: "Eissäge-Bug",        desc: "+50 % Schaden am Eis",                                   cost: 5000 },
+  nitro:   { ic: "🧨", name: "Nitro-Tanks",        desc: "Turbo hält 5 statt 3 Sekunden",                          cost: 40000 },
+  kanone:  { ic: "🚿", name: "Heißwasser-Kanone",  desc: "Schmilzt automatisch das Eis vor dem Bug",                cost: 60000 },
+  licht:   { ic: "🔦", name: "Suchscheinwerfer",   desc: "Doppelt so viele goldene Schollen, helleres Licht nachts", cost: 150000 },
+  sonar:   { ic: "📡", name: "Sonar",              desc: "Gerettete Tiere bringen 2 ⭐ statt 1",                     cost: 250000 },
+  heli:    { ic: "🚁", name: "Hubschrauber",       desc: "Fliegt los und sammelt Funde für dich ein",              cost: 800000, minShip: 1 },
+  kette:   { ic: "🎄", name: "Lichterkette",       desc: "Bunte Lichter rund ums Schiff (Deko)",                   stars: 10 },
+  flagge:  { ic: "🚩", name: "Königsflagge",       desc: "Goldene Flagge am Mast (Deko)",                          stars: 5 }
+};

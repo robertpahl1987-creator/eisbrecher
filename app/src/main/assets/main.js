@@ -1,5 +1,5 @@
 // ================== Eisbrecher-König: Spiellogik, Menüs, Hauptschleife ==================
-import { fmt, ITEMS, ZONES, ALBUM, albumGoal, UPS, BUILD, CREW, SKINS, WW, WH, LAND_Y, DOCK_POS, STORE, FACT, SB_URL, SB_KEY } from "./data.js";
+import { fmt, ITEMS, ZONES, ALBUM, albumGoal, UPS, BUILD, CREW, SKINS, SHIPS, ACC, WW, WH, LAND_Y, DOCK_POS, STORE, FACT, SB_URL, SB_KEY } from "./data.js";
 import { itemCanvas } from "./draw2d.js";
 import * as R3 from "./render3d.js";
 import { initAudio, snd, setOpts, updateAmbient } from "./audio.js";
@@ -17,7 +17,7 @@ const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t 
 function freshSave() {
   return { money: 0, stars: 0, zone: 0, unlocked: ZONES.map((z, i) => i === 0), lv: { bug: 0, motor: 0, cargo: 0, magnet: 0, fabrik: 0, wert: 0, drohnen: 0 },
     skin: "rot", skins: ["rot"], cargo: [], storage: [], boss: false, saved: Date.now(), sound: true, music: true, vib: true, gfx: "ultra", total: 0, rescued: 0, broken: 0, helpSeen: false,
-    bld: {}, crew: {}, auto: false, daily: null, album: {}, albumDone: [], lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
+    bld: {}, crew: {}, shipCls: 0, ships: [0], acc: {}, auto: false, daily: null, album: {}, albumDone: [], lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
 }
 let S = freshSave();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
@@ -32,6 +32,13 @@ const procRate = () => up("fabrik") * (S.bld.fabrik3 ? 3 : S.bld.fabrik2 ? 2 : 1
 const dockR = () => S.bld.kran ? 145 : 105;
 const turboMax = () => S.bld.leuchtturm ? 10 : 20;
 const skin = () => SKINS.find(s => s.id === S.skin) || SKINS[0];
+// Schiffsklasse + Zubehör
+const cls = () => SHIPS[S.shipCls] || SHIPS[0];
+const shipScale = () => cls().scale;
+const cargoCap = () => Math.floor(up("cargo") * cls().cargo);
+const shipDps = () => up("bug") * cls().dmg * (S.acc.saege ? 1.5 : 1);
+const goldChance = () => GOLD_CH * (S.acc.licht ? 2 : 1);
+const turboLen = () => S.acc.nitro ? 5 : 3;
 
 // ================== Welt ==================
 let blocks = [], bergs = [], grid = new Map(), items = [], floaters = [], flyers = [], drones = [], animals = [], snow = [], deco = [];
@@ -66,7 +73,7 @@ function buildZone() {
       const n = z.drop[0] + Math.floor(R() * (z.drop[1] - z.drop[0] + 1));
       const drops = []; for (let i = 0; i < n; i++) drops.push(pickItem(z, R));
       const b = { x: px, y: py, r: RAD * (0.9 + R() * 0.22), hp, max: hp, base: hp, v: Math.floor(R() * 10), rot: R() * 6.28, alive: true, drops, animal: R() < 0.035 ? (R() < .5 ? "pingu" : "robbe") : null, resp: 0, hit: 0 };
-      if (R() < GOLD_CH) makeGold(b);
+      if (R() < goldChance()) makeGold(b);
       blocks.push(b);
     }
   }
@@ -93,7 +100,7 @@ function floatTxt(x, y, txt, col, h = 40) { floaters.push({ x, y, h, txt, col: c
 // Autopilot (Kapitän): sucht Eis oder Funde, fährt bei vollem Laderaum zur Station
 let ap = { t: 0, tx: 0, ty: 0, chk: 1.2, lx: 0, ly: 0, avoid: 0, ad: 1 };
 function autopilot(dt) {
-  const cap = up("cargo"), inDock = Math.hypot(ship.x - DOCK_POS.x, ship.y - DOCK_POS.y) < dockR() * .7;
+  const cap = cargoCap(), inDock = Math.hypot(ship.x - DOCK_POS.x, ship.y - DOCK_POS.y) < dockR() * .7;
   if (S.cargo.length && inDock) return null;               // in Ruhe entladen
   ap.chk -= dt;
   if (ap.chk <= 0) { ap.chk = 1.2; if (Math.hypot(ship.x - ap.lx, ship.y - ap.ly) < 14 && ship.contact <= 0) { ap.avoid = 1.1; ap.ad = Math.random() < .5 ? -1 : 1; ap.t = 0; } ap.lx = ship.x; ap.ly = ship.y; }
@@ -108,6 +115,29 @@ function autopilot(dt) {
   let dx = ap.tx - ship.x, dy = ap.ty - ship.y, d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
   if (ap.avoid > 0) { ap.avoid -= dt; const ndx = -dy * ap.ad, ndy = dx * ap.ad; dx = ndx; dy = ndy; }
   return [dx, dy, .85];
+}
+
+// Hubschrauber: fliegt zu Funden, nimmt bis zu 4 mit und bringt sie in den Laderaum
+const heli = { x: 0, y: 0, h: 0, a: 0, st: "deck", carry: [], tgt: null, out: false };
+function stepHeli(dt, cap) {
+  if (!S.acc.heli || S.shipCls < 1) { heli.st = "deck"; heli.out = false; return; }
+  const sc = shipScale(), hx = Math.sin(ship.a), hy = -Math.cos(ship.a);
+  const px = ship.x - hx * 30 * sc, py = ship.y - hy * 30 * sc;          // Landeplatz am Heck
+  if (heli.st === "deck") {
+    heli.x = px; heli.y = py; heli.h = 0; heli.a = ship.a; heli.out = false;
+    if (S.cargo.length < cap) { let best = null, bd = 480; for (const it of items) { if (it.heli) continue; const d = Math.hypot(it.x - ship.x, it.y - ship.y); if (d > up("magnet") * 1.2 && d < bd) { bd = d; best = it; } } if (best) { best.heli = true; heli.tgt = best; heli.st = "fly"; } }
+    return;
+  }
+  heli.out = true;
+  let gx, gy;
+  if (heli.st === "fly") { const it = heli.tgt; if (!it || !items.includes(it)) { heli.st = heli.carry.length ? "back" : "back"; return; } gx = it.x; gy = it.y;
+    if (Math.hypot(gx - heli.x, gy - heli.y) < 10) { items.splice(items.indexOf(it), 1); heli.carry.push(it.type); snd("pick");
+      let nx = null, nd = 160; for (const o of items) { if (o.heli) continue; const d = Math.hypot(o.x - heli.x, o.y - heli.y); if (d < nd) { nd = d; nx = o; } }
+      if (nx && heli.carry.length < 4) { nx.heli = true; heli.tgt = nx; } else heli.st = "back"; } }
+  if (heli.st === "back") { gx = px; gy = py; if (Math.hypot(gx - heli.x, gy - heli.y) < 12) { while (heli.carry.length && S.cargo.length < cap) S.cargo.push(heli.carry.pop()); heli.carry = []; heli.st = "deck"; return; } }
+  heli.h = lerp(heli.h, 55, .05);
+  const dx = gx - heli.x, dy = gy - heli.y, d = Math.hypot(dx, dy) || 1, sp = 260;
+  heli.x += dx / d * Math.min(d, sp * dt); heli.y += dy / d * Math.min(d, sp * dt); heli.a = lerp(heli.a, Math.atan2(dx, -dy), .08);
 }
 
 // ================== Aufträge ==================
@@ -148,7 +178,7 @@ function breakBlock(b, byDrone) {
   if (b.gold) { quest("gold", 1); if (!byDrone) { toast("✨ Goldene Scholle geknackt!<br>Ein Schatz ist frei!", 2.5); vib([40, 60, 40]); } snd("star"); }
   const mult = storm > 0 ? 2 : 1, out = [];
   for (let m = 0; m < mult; m++) for (const t of b.drops) out.push(t);
-  if (b.animal) { animals.push({ x: b.x, y: b.y, type: b.animal, a: Math.random() * 6.28, t: 0 }); S.stars++; S.rescued++; quest("rescue", 1); snd("star"); floatTxt(b.x, b.y, "+1 ⭐ gerettet!", "#fff59d", 30); b.animal = null; }
+  if (b.animal) { animals.push({ x: b.x, y: b.y, type: b.animal, a: Math.random() * 6.28, t: 0 }); S.stars += S.acc.sonar ? 2 : 1; S.rescued++; quest("rescue", 1); snd("star"); floatTxt(b.x, b.y, (S.acc.sonar ? "+2" : "+1") + " ⭐ gerettet!", "#fff59d", 30); b.animal = null; }
   if (!byDrone) for (const t of out) { const a = Math.random() * 6.28; items.push({ x: b.x, y: b.y, type: t, t: Math.random() * 6, vx: Math.cos(a) * rnd(40, 90), vy: Math.sin(a) * rnd(40, 90) }); }
   return out;
 }
@@ -157,7 +187,7 @@ function breakBlock(b, byDrone) {
 let storm = 0, stormNext = rnd(150, 240), coinAcc = 0, coinT = 0, procT = 0, unloadT = 0, autosave = 0, helpT = 0, time = 0, lbT = 20;
 function step(dt) {
   time += dt;
-  const z = ZONES[S.zone], cap = up("cargo"), dps = up("bug");
+  const z = ZONES[S.zone], cap = cargoCap(), dps = shipDps(), sc = shipScale();
   // Steuerung
   let tx = 0, ty = 0, mag = 0;
   if (joy.on) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { mag = Math.min(1, d / 55); tx = dx / d; ty = dy / d; } }
@@ -167,38 +197,43 @@ function step(dt) {
   let turn = 0;
   if (mag > 0) { const ta = Math.atan2(tx, -ty); let da = ta - ship.a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; turn = clamp(da, -4.2 * dt, 4.2 * dt); ship.a += turn; }
   ship.turn = lerp(ship.turn, turn / Math.max(dt, .001) / 4.2, .1);
-  let target = up("motor") * (tb ? Math.max(mag, .9) * 1.8 : mag); if (ship.contact > 0) target *= tb ? .8 : .42;
+  let target = up("motor") * cls().speed * (tb ? Math.max(mag, .9) * 1.8 : mag); if (ship.contact > 0) target *= tb ? .8 : .42;
   ship.sp = lerp(ship.sp, target, 1 - Math.exp(-3 * dt));
   const hx = Math.sin(ship.a), hy = -Math.cos(ship.a);
   ship.x += hx * ship.sp * dt; ship.y += hy * ship.sp * dt;
-  ship.x = clamp(ship.x, 25, WW - 25); ship.y = clamp(ship.y, 30, LAND_Y - 20);
+  ship.x = clamp(ship.x, 25, WW - 25); ship.y = clamp(ship.y, 30, LAND_Y - 20 - 20 * (sc - 1));
   // Kollision mit Eis
   ship.contact = Math.max(0, ship.contact - dt);
-  const bx = ship.x + hx * 30, by = ship.y + hy * 30;
-  near(ship.x, ship.y, 200, b => {
+  const bx = ship.x + hx * 30 * sc, by = ship.y + hy * 30 * sc;
+  near(ship.x, ship.y, 200 * sc, b => {
     if (!b.alive) return;
-    for (const [cx, cy, cr] of [[ship.x, ship.y, 19], [ship.x + hx * 16, ship.y + hy * 16, 17], [bx, by, 12]]) {
+    for (const [cx, cy, cr] of [[ship.x - hx * 14 * sc, ship.y - hy * 14 * sc, 19 * sc], [ship.x, ship.y, 19 * sc], [ship.x + hx * 16 * sc, ship.y + hy * 16 * sc, 17 * sc], [bx, by, 12 * sc]]) {
       const dx = cx - b.x, dy = cy - b.y, d = Math.hypot(dx, dy) || 1, md = cr + b.r * (b.boss ? .92 : .78);
       if (d < md) { ship.x += dx / d * (md - d); ship.y += dy / d * (md - d); }
     }
-    if (Math.hypot(bx - b.x, by - b.y) < 14 + b.r * (b.boss ? .95 : .9) + 6) {
+    // Heißwasser-Kanone: schmilzt Eis in einem Kegel vor dem Bug
+    if (S.acc.kanone && !b.boss) { const dx = b.x - bx, dy = b.y - by, d = Math.hypot(dx, dy); if (d < 110 * sc && (dx * hx + dy * hy) / (d || 1) > .82) { b.hp -= dps * .4 * dt; b.hit = Math.max(b.hit, .05); if (b.hp <= 0) breakBlock(b, false); } }
+    if (!b.alive) return;
+    if (Math.hypot(bx - b.x, by - b.y) < 14 * sc + b.r * (b.boss ? .95 : .9) + 6) {
       b.hp -= dps * (tb ? 3 : 1) * dt; b.hit = .12; ship.contact = .15; ship.shake = .12;
       if (Math.random() < .5) R3.fxSpray(bx, by, ship.a, tb ? 4 : 2); snd("crunch");
       if (b.hp <= 0) breakBlock(b, false);
     }
   });
   // Steg ist ein Hindernis
-  if (ship.x > 545 && ship.x < 655 && ship.y > 2362) { if (ship.x < 600) ship.x = Math.min(ship.x, 545); else ship.x = Math.max(ship.x, 655); }
-  for (const d of deco) if (d.k === "vent") { const dx = ship.x - d.x, dy = ship.y - d.y, dd = Math.hypot(dx, dy) || 1, md = d.r * 1.35 + 18; if (dd < md) { ship.x += dx / dd * (md - dd); ship.y += dy / dd * (md - dd); } }
-  for (const g of bergs) { const dx = ship.x - g.x, dy = ship.y - g.y, d = Math.hypot(dx, dy) || 1, md = g.r * .9 + 22; if (d < md) { ship.x += dx / d * (md - d); ship.y += dy / d * (md - d); if (ship.sp > 80) { vib(30); ship.shake = .25; } ship.sp *= .5; } }
+  const pw = 55 + 12 * sc; if (ship.x > 600 - pw && ship.x < 600 + pw && ship.y > 2372 - 10 * sc) { if (ship.x < 600) ship.x = Math.min(ship.x, 600 - pw); else ship.x = Math.max(ship.x, 600 + pw); }
+  for (const d of deco) if (d.k === "vent") { const dx = ship.x - d.x, dy = ship.y - d.y, dd = Math.hypot(dx, dy) || 1, md = d.r * 1.35 + 18 * sc; if (dd < md) { ship.x += dx / dd * (md - dd); ship.y += dy / dd * (md - dd); } }
+  for (const g of bergs) { const dx = ship.x - g.x, dy = ship.y - g.y, d = Math.hypot(dx, dy) || 1, md = g.r * .9 + 22 * sc; if (d < md) { ship.x += dx / d * (md - d); ship.y += dy / d * (md - d); if (ship.sp > 80) { vib(30); ship.shake = .25; } ship.sp *= .5; } }
+  if (S.acc.kanone && Math.random() < .6) R3.fxSpray(ship.x + hx * 34 * sc, ship.y + hy * 34 * sc, ship.a, 2);
+  stepHeli(dt, cap);
   // Funde einsammeln
-  const mr = up("magnet");
+  const mr = up("magnet") * (1 + (sc - 1) * .5);
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]; it.t += dt; it.x += it.vx * dt; it.y += it.vy * dt; it.vx *= Math.pow(.15, dt); it.vy *= Math.pow(.15, dt);
     const d = Math.hypot(ship.x - it.x, ship.y - it.y);
     if (S.cargo.length < cap && d < mr) {
       const pull = 420 * (1 - d / mr) + 120; it.x += (ship.x - it.x) / d * pull * dt; it.y += (ship.y - it.y) / d * pull * dt;
-      if (d < 22) { S.cargo.push(it.type); items.splice(i, 1); snd("pick"); if (S.cargo.length >= cap) { toast("📦 Laderaum voll!<br>Fahr zurück zur Station."); vib(60); } }
+      if (d < 22 * sc) { S.cargo.push(it.type); items.splice(i, 1); snd("pick"); if (S.cargo.length >= cap) { toast("📦 Laderaum voll!<br>Fahr zurück zur Station."); vib(60); } }
     }
   }
   if (items.length > 300) items.splice(0, items.length - 300);
@@ -217,7 +252,7 @@ function step(dt) {
   if (!S.storage.length) procT = Math.min(procT, 1);
   coinT -= dt; if (coinAcc > 0 && coinT <= 0) { floatTxt(FACT.x + rnd(-20, 20), FACT.y, "+" + fmt(coinAcc), "#fff59d", 90); coinAcc = 0; coinT = .35; snd("coin"); }
   // Drohnen
-  const ddps = dps * .35;
+  const ddps = up("bug") * .35;
   for (const d of drones) {
     let gx, gy;
     if (d.st === "seek") {
@@ -234,7 +269,7 @@ function step(dt) {
     if (gx !== undefined) { const dx = gx - d.x, dy = gy - d.y, dd = Math.hypot(dx, dy) || 1, sp = 170; if (dd > 6) { d.x += dx / dd * Math.min(dd, sp * dt); d.y += dy / dd * Math.min(dd, sp * dt); d.a = lerp(d.a, Math.atan2(dx, -dy), .1); } }
   }
   // Eis friert nach
-  for (const b of blocks) { if (b.hit > 0) b.hit -= dt; if (!b.alive && !b.boss) { b.resp -= dt; if (b.resp <= 0 && Math.hypot(ship.x - b.x, ship.y - b.y) > b.r + 60) { b.alive = true; const R = Math.random; b.gold = false; b.max = b.hp = b.base; b.drops = b.drops.filter(t => !t.startsWith("schatz")).map(() => pickItem(z, R)); if (R() < GOLD_CH) makeGold(b); if (R() < .03) b.animal = R() < .5 ? "pingu" : "robbe"; } } }
+  for (const b of blocks) { if (b.hit > 0) b.hit -= dt; if (!b.alive && !b.boss) { b.resp -= dt; if (b.resp <= 0 && Math.hypot(ship.x - b.x, ship.y - b.y) > b.r + 60) { b.alive = true; const R = Math.random; b.gold = false; b.max = b.hp = b.base; b.drops = b.drops.filter(t => !t.startsWith("schatz")).map(() => pickItem(z, R)); if (R() < goldChance()) makeGold(b); if (R() < .03) b.animal = R() < .5 ? "pingu" : "robbe"; } } }
   for (let i = animals.length - 1; i >= 0; i--) { const a = animals[i]; a.t += dt; a.x += Math.sin(a.a) * 60 * dt; a.y -= Math.cos(a.a) * 60 * dt; a.a += Math.sin(time * 2 + i) * dt; if (a.t > 6) animals.splice(i, 1); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t += dt; if (f.t > 1.4) floaters.splice(i, 1); }
   // Schneesturm
@@ -289,7 +324,7 @@ function drawOverlay(night) {
   for (const f of floaters) { const p = R3.project(f.x, f.y, f.h + f.t * 40); g.globalAlpha = 1 - f.t / 1.4; g.strokeText(f.txt, p.x, p.y); g.fillStyle = f.col; g.fillText(f.txt, p.x, p.y); }
   g.globalAlpha = 1;
   // Pfeil zur Station
-  if (S.cargo.length >= up("cargo")) {
+  if (S.cargo.length >= cargoCap()) {
     const p = R3.project(DOCK_POS.x, DOCK_POS.y, 0);
     if (p.x < 0 || p.x > OW || p.y < 0 || p.y > OH) { const cx = OW / 2, cy = OH / 2, a = Math.atan2(p.y - cy, p.x - cx); const ex = clamp(cx + Math.cos(a) * OW, 40, OW - 40), ey = clamp(cy + Math.sin(a) * OH, 150, OH - 120); g.save(); g.translate(ex, ey); g.rotate(a); const s = 1 + Math.sin(time * 6) * .12; g.scale(s, s); g.fillStyle = "#ffb74d"; g.strokeStyle = "#000"; g.lineWidth = 2; g.beginPath(); g.moveTo(22, 0); g.lineTo(-10, -16); g.lineTo(-4, 0); g.lineTo(-10, 16); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
@@ -342,7 +377,7 @@ function showStation() {
 }
 function showQuests() {
   checkDaily(); const d = S.daily;
-  let h = head("📜 Tägliche Aufträge") + `<div class="card"><div class="ic">🗓️</div><div class="tx"><small>Jeden Tag gibt es 3 neue Aufträge. Schaffst du alle 3, gibt es eine Bonus-Truhe mit 5 ⭐.</small></div></div>`;
+  let h = head("📜 Tägliche Aufträge", 1) + `<div class="card"><div class="ic">🗓️</div><div class="tx"><small>Jeden Tag gibt es 3 neue Aufträge. Schaffst du alle 3, gibt es eine Bonus-Truhe mit 5 ⭐.</small></div></div>`;
   d.q.forEach((q, i) => { const p = QPOOL.find(o => o.k === q.k);
     h += `<div class="card"><div class="ic">${q.claimed ? "✅" : q.done ? "🎁" : "📜"}</div><div class="tx"><b>${p.txt(q.n)}</b><br><small>Belohnung: ${q.stars} ⭐ + ${fmt(q.money)} 💰</small><div class="prog"><div style="width:${q.p / q.n * 100}%"></div></div><small>${q.k === "earn" ? fmt(q.p) : Math.floor(q.p)} / ${q.k === "earn" ? fmt(q.n) : q.n}</small></div>
       <button class="buy" data-act="claim" data-k="${i}" ${!q.done || q.claimed ? "disabled" : ""}>${q.claimed ? "Erledigt" : "Abholen"}</button></div>`; });
@@ -365,11 +400,28 @@ function showZones() {
 }
 function showMore() {
   sheet(head("☰ Mehr") + `<div class="mgrid">
-    <button data-act="ships"><span>🚢</span>Werft</button><button data-act="album"><span>📖</span>Sammelalbum</button>
+    <button data-act="quests"><span>📜</span>Aufträge</button><button data-act="album"><span>📖</span>Sammelalbum</button>
     <button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button></div>`, "more");
 }
+function shipSvg(i, col) {
+  const L = 34 + i * 4;
+  return `<svg width="46" height="46" viewBox="0 0 46 46"><g transform="translate(23,23) scale(${.55 + i * .1})"><path d="M0 -30 Q14 -18 13 22 Q0 27 -13 22 Q-14 -18 0 -30Z" fill="${col}" stroke="#222" stroke-width="1.5"/><rect x="-8" y="2" width="16" height="12" fill="#eceff1"/>${i >= 1 ? '<circle cx="0" cy="18" r="5" fill="#455a64"/>' : ""}${i >= 2 ? '<circle cx="-4" cy="9" r="2.4" fill="#212121"/><circle cx="4" cy="9" r="2.4" fill="#212121"/>' : '<circle cx="0" cy="9" r="2.6" fill="#212121"/>'}${i >= 3 ? '<circle cx="0" cy="-10" r="4" fill="#ffd600"/>' : ""}</g></svg>`;
+}
 function showShips() {
-  let h = head("🚢 Werft", 1) + `<div class="card"><div class="ic">🐧</div><div class="tx">Befreie eingefrorene Pinguine und Robben, um ⭐ zu bekommen. Gerettet: <b>${S.rescued}</b></div></div>`;
+  const k = skin();
+  let h = head("🚢 Werft") + `<h3>SCHIFFE</h3>`;
+  SHIPS.forEach((c, i) => {
+    const own = S.ships.includes(i), act = S.shipCls === i;
+    h += `<div class="card"><div class="ic">${shipSvg(i, k.hull)}</div><div class="tx"><b>${c.name}</b> · <small>${c.typ}</small><br><small>${c.desc}</small><br><small>Größe x${c.scale.toFixed(2).replace(".", ",")} · Schaden x${String(c.dmg).replace(".", ",")} · Laderaum x${String(c.cargo).replace(".", ",")}</small></div>
+      <button class="buy ${own ? "blue" : ""}" data-act="ship" data-k="${i}" ${act || (!own && S.money < c.cost) ? "disabled" : ""}>${act ? "Aktiv" : own ? "Fahren" : "💰 " + fmt(c.cost)}</button></div>`;
+  });
+  h += `<h3>ZUBEHÖR</h3>`;
+  for (const id in ACC) {
+    const a = ACC[id], own = S.acc[id], lock = a.minShip && S.shipCls < a.minShip, price = a.stars ? a.stars + " ⭐" : "💰 " + fmt(a.cost), can = a.stars ? S.stars >= a.stars : S.money >= a.cost;
+    h += `<div class="card"><div class="ic">${a.ic}</div><div class="tx"><b>${a.name}</b><br><small>${a.desc}${lock ? " · braucht ein Schiff ab „" + SHIPS[a.minShip].name + "“" : ""}</small></div>
+      <button class="buy ${a.stars ? "purple" : ""}" data-act="acc" data-k="${id}" ${own || lock || !can ? "disabled" : ""}>${own ? "✅ Verbaut" : lock ? "🔒" : price}</button></div>`;
+  }
+  h += `<h3>FARBEN</h3><div class="card"><div class="ic">🐧</div><div class="tx"><small>⭐ bekommst du für gerettete Tiere (${S.rescued}) und Aufträge.</small></div></div>`;
   for (const s of SKINS) { const own = S.skins.includes(s.id), act = S.skin === s.id;
     h += `<div class="card"><div class="ic"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 2 Q29 10 27 30 Q17 33 7 30 Q5 10 17 2Z" fill="${s.hull}" stroke="${s.hull2}" stroke-width="2"/><rect x="11" y="16" width="12" height="9" fill="${s.cab}"/><path d="M8 18 L8 29 M26 18 L26 29" stroke="${s.stripe}" stroke-width="2"/></svg></div>
       <div class="tx"><b>${s.name}</b><br><small>${s.cost < 0 ? "Belohnung für das Wikingerschiff" : s.cost === 0 ? "Standard" : s.cost + " ⭐"}</small></div>
@@ -426,7 +478,7 @@ function testAction(k) {
   if (k === "zones") S.unlocked = S.unlocked.map(() => true);
   if (k === "ups") for (const u in UPS) { const o = S.lv[u]; S.lv[u] = Math.min(UPS[u].max, S.lv[u] + 5); if (u === "drohnen") for (let i = o; i < S.lv[u]; i++) addDrone(); }
   if (k === "allb") { for (const b in BUILD) S.bld[b] = true; for (const c in CREW) S.crew[c] = true; }
-  if (k === "cargo") { const z = ZONES[S.zone]; while (S.cargo.length < up("cargo")) S.cargo.push(pickItem(z, Math.random)); }
+  if (k === "cargo") { const z = ZONES[S.zone]; while (S.cargo.length < cargoCap()) S.cargo.push(pickItem(z, Math.random)); }
   if (k === "storm") startStorm();
   if (k === "night") S.dayOffset += 120;
   if (k === "gold") { let n = 0; near(ship.x, ship.y - 150, 220, b => { if (n < 3 && b.alive && !b.boss && !b.gold) { makeGold(b); n++; } }); }
@@ -444,7 +496,7 @@ function offline() {
   const cap = (S.bld.lager ? 24 : 8) * 3600, sec = Math.min(cap, (Date.now() - S.saved) / 1000), d = up("drohnen");
   if (sec < 60 || d < 1) return;
   const z = ZONES[S.zone]; let avg = 0, tot = 0; z.items.forEach(([t, w]) => { avg += ITEMS[t].val * w; tot += w; }); avg /= tot;
-  const perDrone = Math.min(up("bug") * .35 / z.hp, 1.5) * 1.6;
+  const perDrone = Math.min(shipDps() * .35 / z.hp, 1.5) * 1.6;
   const gain = Math.floor(sec * d * perDrone * avg * valMult() * .25);
   if (gain <= 0) return;
   S.money += gain; S.total += gain;
@@ -457,13 +509,15 @@ $("panel").addEventListener("click", e => {
   const act = b.dataset.act, k = b.dataset.k;
   if (act === "close") return closeSheet();
   if (act === "more") return showMore();
-  if (act === "ships") return showShips(); if (act === "album") return showAlbum(); if (act === "lb") return showLb(); if (act === "settings") return showSettings();
+  if (act === "ships") return showShips(); if (act === "quests") return showQuests(); if (act === "album") return showAlbum(); if (act === "lb") return showLb(); if (act === "settings") return showSettings();
   if (act === "up") { const c = upCost(k); if (S.money >= c && S.lv[k] < UPS[k].max) { S.money -= c; S.lv[k]++; snd("buy"); vib(20); if (k === "drohnen") addDrone(); save(); } return showUpgrades(); }
   if (act === "bld") { const d = BUILD[k]; if (!S.bld[k] && S.money >= d.cost && (!d.need || S.bld[d.need])) { S.money -= d.cost; S.bld[k] = true; snd("buy"); vib(40); toast(d.ic + " " + d.name + " gebaut!", 2); save(); } return showStation(); }
   if (act === "crew") { const d = CREW[k]; if (!S.crew[k] && S.money >= d.cost) { S.money -= d.cost; S.crew[k] = true; snd("buy"); if (k === "kapitaen") { S.auto = true; toast("🧑‍✈️ Kapitän Jansen ist an Bord!<br>Tipp auf 🧭 für den Autopiloten.", 3); } save(); } return showStation(); }
   if (act === "claim") { const q = S.daily.q[+k]; if (q.done && !q.claimed) { q.claimed = true; S.stars += q.stars; S.money += q.money; snd("quest"); vib(30); save(); } return showQuests(); }
   if (act === "bonus") { if (S.daily.q.every(q => q.claimed) && !S.daily.bonus) { S.daily.bonus = true; S.stars += 5; snd("star"); toast("🧰 Bonus-Truhe: +5 ⭐", 2); save(); } return showQuests(); }
   if (act === "zone") { const i = +k, z = ZONES[i]; if (S.unlocked[i]) { travel(i); closeSheet(); } else if (S.money >= z.cost && S.unlocked[i - 1] && !(z.needBoss && !S.boss)) { S.money -= z.cost; S.unlocked[i] = true; snd("buy"); travel(i); closeSheet(); toast("🧭 Neue Zone freigeschaltet:<br>" + z.name, 3); } else showZones(); return; }
+  if (act === "ship") { const i = +k, c = SHIPS[i]; if (S.ships.includes(i)) { S.shipCls = i; } else if (S.money >= c.cost) { S.money -= c.cost; S.ships.push(i); S.shipCls = i; snd("buy"); vib([30, 40, 80]); toast("🚢 Neues Schiff: " + c.name + "!<br>" + c.typ, 3); } save(); hudCache = ""; return showShips(); }
+  if (act === "acc") { const a = ACC[k]; if (!S.acc[k] && !(a.minShip && S.shipCls < a.minShip)) { if (a.stars ? S.stars >= a.stars : S.money >= a.cost) { if (a.stars) S.stars -= a.stars; else S.money -= a.cost; S.acc[k] = true; snd("buy"); vib(30); toast(a.ic + " " + a.name + " verbaut!", 2); save(); } } return showShips(); }
   if (act === "skin") { const s = SKINS.find(x => x.id === k); if (S.skins.includes(k)) S.skin = k; else if (s.cost > 0 && S.stars >= s.cost) { S.stars -= s.cost; S.skins.push(k); S.skin = k; snd("buy"); } save(); return showShips(); }
   if (act === "page") { const pi = +k; if (!S.albumDone.includes(pi)) { S.albumDone.push(pi); S.stars += 5; snd("quest"); toast("📖 Album-Seite komplett!<br>+10 % Geld für immer & 5 ⭐", 3); save(); } return showAlbum(); }
   if (act === "lbsave") { const n = ($("lbName").value || "").trim(); if (n.length < 2) { toast("Name zu kurz", 1.5); return; } S.lbName = n.slice(0, 16); ensureId(); save(); return showLb(); }
@@ -477,18 +531,18 @@ $("panel").addEventListener("click", e => {
 });
 $("btnUp").onclick = () => { initAudio(); showUpgrades(); };
 $("btnStation").onclick = () => { initAudio(); showStation(); };
-$("btnQuest").onclick = () => { initAudio(); showQuests(); };
+$("btnShip").onclick = () => { initAudio(); showShips(); };
 $("btnZone").onclick = () => { initAudio(); showZones(); };
 $("btnMenu").onclick = () => { initAudio(); showMore(); };
 $("btnTest").onclick = () => { initAudio(); showTest(); };
-$("btnTurbo").onclick = () => { initAudio(); if (turboT <= 0 && turboCd <= 0) { turboT = 3; snd("turbo"); vib([20, 30, 60]); quest("turbo", 1); } };
+$("btnTurbo").onclick = () => { initAudio(); if (turboT <= 0 && turboCd <= 0) { turboT = turboLen(); snd("turbo"); vib([20, 30, 60]); quest("turbo", 1); } };
 $("btnAuto").onclick = () => { initAudio(); S.auto = !S.auto; toast(S.auto ? "🧭 Autopilot an" : "🧭 Autopilot aus", 1.2); save(); };
 if (IS_TEST) { $("btnTest").style.display = ""; $("testTag").style.display = "block"; }
 
 // ================== HUD ==================
 let hudCache = "";
 function hud(night) {
-  const cap = up("cargo"), c = S.cargo.length;
+  const cap = cargoCap(), c = S.cargo.length;
   const tp = turboT > 0 ? 100 : 100 - Math.max(0, turboCd) / turboMax() * 100;
   $("btnTurbo").style.setProperty("--p", tp + "%"); $("btnTurbo").classList.toggle("on", turboT > 0);
   $("btnAuto").style.display = S.crew.kapitaen ? "flex" : "none"; $("btnAuto").classList.toggle("on", !!S.auto);
@@ -499,9 +553,10 @@ function hud(night) {
   $("cargoBar").style.width = (c / cap * 100) + "%"; $("cargoBar").classList.toggle("full", c >= cap);
   $("cargoTxt").textContent = c >= cap ? "📦 Voll! Zurück zur Station" : "Laderaum " + c + " / " + cap;
   $("zoneName").textContent = "🧭 Zone " + (S.zone + 1) + ": " + ZONES[S.zone].name;
+  $("btnShip").classList.toggle("dot", SHIPS.some((c, i) => !S.ships.includes(i) && S.money >= c.cost) || Object.keys(ACC).some(k => !S.acc[k] && !(ACC[k].minShip && S.shipCls < ACC[k].minShip) && (ACC[k].stars ? S.stars >= ACC[k].stars : S.money >= ACC[k].cost)));
   $("btnUp").classList.toggle("dot", Object.keys(UPS).some(k => S.lv[k] < UPS[k].max && S.money >= upCost(k)));
   $("btnStation").classList.toggle("dot", Object.keys(BUILD).some(k => !S.bld[k] && S.money >= BUILD[k].cost && (!BUILD[k].need || S.bld[BUILD[k].need])) || Object.keys(CREW).some(k => !S.crew[k] && S.money >= CREW[k].cost));
-  $("btnQuest").classList.toggle("dot", !!S.daily && (S.daily.q.some(q => q.done && !q.claimed) || (S.daily.q.every(q => q.claimed) && !S.daily.bonus)));
+  $("btnMenu").classList.toggle("dot", !!S.daily && (S.daily.q.some(q => q.done && !q.claimed) || (S.daily.q.every(q => q.claimed) && !S.daily.bonus)));
   const nz = S.unlocked.indexOf(false); $("btnZone").classList.toggle("dot", nz > 0 && S.money >= ZONES[nz].cost && !(ZONES[nz].needBoss && !S.boss));
 }
 
@@ -517,7 +572,7 @@ window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } ret
 // ================== Start & Hauptschleife ==================
 R3.init($("gl"), S.gfx);
 resize();
-R3.setSkin(skin());
+R3.setShip(S.shipCls, S.acc); R3.setSkin(skin());
 R3.buildStation(S.bld, dockR());
 buildZone(); checkDaily(); offline();
 setOpts({ sound: S.sound, music: S.music });
@@ -527,8 +582,8 @@ function loop(now) {
   let dt = (now - last) / 1000; last = now; if (dt > .1) dt = .1;
   step(dt);
   const night = nightLevel();
-  R3.setSkin(skin()); R3.buildStation(S.bld, dockR());
-  R3.render({ t: time, dt, ship, blocks, items, flyers, drones, animals, deco, night, turbo: turboT > 0, storage: S.storage, cargoFill: S.cargo.length / up("cargo") });
+  R3.setShip(S.shipCls, S.acc); R3.setSkin(skin()); R3.buildStation(S.bld, dockR());
+  R3.render({ t: time, dt, ship, blocks, items, flyers, drones, animals, deco, night, turbo: turboT > 0, storage: S.storage, cargoFill: S.cargo.length / cargoCap(), cargo: S.cargo, money: S.money, heli, shipCls: S.shipCls, acc: S.acc });
   drawOverlay(night); hud(night);
   updateAmbient(dt, clamp(ship.sp / 300, 0, 1), turboT > 0, 1 - night, time);
   fpsAcc += dt; fpsN++; if (fpsAcc > .5) { const i = R3.info(); $("fps").textContent = Math.round(fpsN / fpsAcc) + " FPS · " + i.calls + " DC"; fpsAcc = 0; fpsN = 0; }
@@ -536,4 +591,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 // Für Tests im Browser
-window.G = { get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };
+window.G = { showShips, get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };

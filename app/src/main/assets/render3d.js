@@ -1,13 +1,15 @@
 // ================== 3D-Darstellung (Three.js) ==================
 // Welt-Koordinaten: x → X, y → Z (Station unten = großes Z), Höhe = Y. 1 Einheit ≈ 1 m.
 import * as THREE from "./three.module.js";
-import { ZONES, WW, WH, LAND_Y, DOCK_POS, STORE, FACT } from "./data.js";
+import { ZONES, SHIPS, ITEMS, WW, WH, LAND_Y, DOCK_POS, STORE, FACT } from "./data.js";
+import { iceTex, snowTex, hullTex, deckTex, woodTex, corrugatedTex, rockTex, cashTex, helipadTex, nukeTex, flagTex } from "./textures.js";
 import { itemCanvas } from "./draw2d.js";
 
 const C = c => new THREE.Color(c);
 const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const QUAL = { ultra: { pr: 3, sh: 4096 }, hoch: { pr: 2, sh: 2048 }, mittel: { pr: 1.25, sh: 1024 } };
-const VIEW_W = 430, FOV = 36, PITCH = 50 * Math.PI / 180;
+const VIEW_W = 250, FOV = 34, PITCH = 58 * Math.PI / 180;
+let viewScale = 1, shipModel = null, lastShipKey = "", heliMesh = null, cargoMesh = null, pileMesh = null, cashMesh = null, bulbs = [], flag = null;
 
 let renderer, scene, camera, pmrem, sun, hemi, headLight, dockLights = [], lhSpot, lhBeam;
 let quality = "ultra", W = 1, H = 1, camDist = 1400;
@@ -32,11 +34,12 @@ export function init(canvas, q) {
   pmrem = new THREE.PMREMGenerator(renderer);
   hemi = new THREE.HemisphereLight(0xdff3ff, 0x0b3a5c, .8); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.castShadow = true;
-  sun.shadow.camera.left = -720; sun.shadow.camera.right = 720; sun.shadow.camera.top = 720; sun.shadow.camera.bottom = -720;
-  sun.shadow.camera.near = 50; sun.shadow.camera.far = 2600; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 1.2;
+  sun.shadow.camera.left = -440; sun.shadow.camera.right = 440; sun.shadow.camera.top = 440; sun.shadow.camera.bottom = -440;
+  sun.shadow.camera.near = 50; sun.shadow.camera.far = 2600; sun.shadow.bias = -0.0004; sun.shadow.normalBias = .6;
   scene.add(sun, sun.target);
   buildWater(); buildParticles();
-  ship = makeShip(); scene.add(ship);
+  ship = new THREE.Group(); scene.add(ship);
+  heliMesh = makeHeli(); scene.add(heliMesh);
   headLight = new THREE.SpotLight(0xfff2cc, 0, 700, .55, .5, 1.2); headLight.position.set(0, 26, -10); headLight.target.position.set(0, 0, -300);
   ship.add(headLight, headLight.target);
   setQuality(quality);
@@ -50,8 +53,8 @@ export function setQuality(q) {
 export function resize(w, h) {
   W = w; H = h; if (!renderer) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  const visH = VIEW_W / Math.min(camera.aspect, .9);
-  camDist = Math.max(900, visH / (2 * Math.tan(FOV / 2 * Math.PI / 180)));
+  const visH = VIEW_W * viewScale / Math.min(camera.aspect, .9);
+  camDist = Math.max(420, visH / (2 * Math.tan(FOV / 2 * Math.PI / 180)));
   camera.far = camDist * 4; camera.updateProjectionMatrix();
 }
 
@@ -79,7 +82,7 @@ function foamTex() {
   for (let i = 0; i < 70; i++) { const a = R() * 6.28, r = R() * n * .4, x = n / 2 + Math.cos(a) * r, y = n / 2 + Math.sin(a) * r, s = 3 + R() * 9; const gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function itemTex(t) { if (!texCache[t]) { const tx = new THREE.CanvasTexture(itemCanvas(t, 160)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; texCache[t] = tx; } return texCache[t]; }
+function itemTex(t) { if (!texCache[t]) { const tx = new THREE.CanvasTexture(itemCanvas(t, 256)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; texCache[t] = tx; } return texCache[t]; }
 export function labelSprite(text, col = "#fff", size = 26) {
   const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = `800 ${size * 4}px system-ui,sans-serif`;
   const w = g.measureText(text).width + 40; c.width = w; c.height = size * 5.2; g.font = `800 ${size * 4}px system-ui,sans-serif`;
@@ -121,8 +124,9 @@ export function buildZone(zi, blocks, bergs, deco, bossAlive) {
   waterMat.color.set(zone.sea[0]).lerp(C(zone.sea[1]), .35); waterMat.needsUpdate = true;
   const R = mulberry(99 + zi);
   // Eisschollen: 10 Formen, je normal und golden, als Instanzen
-  const iceMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: .35, metalness: 0, clearcoat: .7, clearcoatRoughness: .15, envMapIntensity: .7 });
-  const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffc107, roughness: .22, metalness: .85, clearcoat: 1, clearcoatRoughness: .05, emissive: 0xff8f00, emissiveIntensity: .35 });
+  const it = iceTex(1 + zi), im = it.map.clone(), inn = it.normal.clone(); im.needsUpdate = inn.needsUpdate = true; im.repeat.set(1 / 64, 1 / 64); inn.repeat.set(1 / 64, 1 / 64);
+  const iceMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: im, normalMap: inn, normalScale: new THREE.Vector2(.8, .8), roughness: .32, metalness: 0, clearcoat: .8, clearcoatRoughness: .12, envMapIntensity: .7 });
+  const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffc107, normalMap: inn, roughness: .22, metalness: .85, clearcoat: 1, clearcoatRoughness: .05, emissive: 0xff8f00, emissiveIntensity: .35 });
   const counts = new Array(10).fill(0); blocks.forEach(b => { if (!b.boss) counts[b.v]++; });
   iceMeshes = []; goldMeshes = []; blockSlots = [];
   for (let v = 0; v < 10; v++) {
@@ -140,7 +144,8 @@ export function buildZone(zi, blocks, bergs, deco, bossAlive) {
   halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), haloMat, blocks.length); halo.frustumCulled = false; halo.renderOrder = 1; zoneRoot.add(halo);
   for (let i = 0; i < blocks.length; i++) halo.setMatrixAt(i, ZERO);
   // Eisberge
-  const bergMat = new THREE.MeshPhysicalMaterial({ color: C(zone.ice[1]), roughness: .3, clearcoat: .8, flatShading: true, emissive: C(zone.ice[2]), emissiveIntensity: .06 });
+  const bm = it.map.clone(), bn = it.normal.clone(); bm.needsUpdate = bn.needsUpdate = true; bm.repeat.set(3, 2); bn.repeat.set(3, 2);
+  const bergMat = new THREE.MeshPhysicalMaterial({ color: C(zone.ice[1]).lerp(C("#ffffff"), .45), map: bm, normalMap: bn, roughness: .3, clearcoat: .8, flatShading: true, emissive: C(zone.ice[2]), emissiveIntensity: .05 });
   const bergGeos = [0, 1, 2].map(k => bergGeo(mulberry(50 + k + zi * 3)));
   for (const g of bergs) {
     const m = new THREE.Mesh(bergGeos[g.v], bergMat); m.scale.set(g.r, g.r * (.7 + (g.v * .17)), g.r); m.position.set(g.x, 0, g.y); m.rotation.y = g.rot; m.castShadow = m.receiveShadow = true; zoneRoot.add(m);
@@ -162,12 +167,12 @@ export function buildZone(zi, blocks, bergs, deco, bossAlive) {
     if (d.k === "vent") {
       const glow = new THREE.Mesh(new THREE.CircleGeometry(d.r * 2.6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTex("rgba(255,150,40,1)", "rgba(255,40,0,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       glow.position.set(d.x, 1, d.y); glow.renderOrder = 2; zoneRoot.add(glow);
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(d.r * .75, d.r * 1.35, 16, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b1b17, roughness: .95, flatShading: true, side: THREE.DoubleSide }));
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(d.r * .75, d.r * 1.35, 16, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x4a3530, map: rockTex(73).map, normalMap: rockTex(73).normal, roughness: .95, flatShading: true, side: THREE.DoubleSide }));
       cone.position.set(d.x, 6, d.y); cone.castShadow = cone.receiveShadow = true; zoneRoot.add(cone);
       const lava = new THREE.Mesh(new THREE.CircleGeometry(d.r * .78, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
       lava.position.set(d.x, 12, d.y); lava.userData.pulse = d.ph; zoneRoot.add(lava);
     } else if (d.k === "col" || d.k === "house") {
-      const stone = new THREE.MeshStandardMaterial({ color: 0xb8c9c4, roughness: .8, flatShading: true });
+      const stone = new THREE.MeshStandardMaterial({ color: 0xc9d8d2, map: rockTex(77).map, normalMap: rockTex(77).normal, roughness: .85 });
       if (d.k === "col") {
         const h = 14 + d.ph * 40, c = new THREE.Mesh(new THREE.CylinderGeometry(6, 7, h, 12), stone); c.position.set(d.x, h / 2 - 6, d.y); c.castShadow = true; zoneRoot.add(c);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(17, 4, 17), stone); cap.position.set(d.x, h - 4, d.y); cap.rotation.y = d.rot; cap.castShadow = true; zoneRoot.add(cap);
@@ -207,52 +212,111 @@ function bergGeo(R) {
 // ---------- Schiff ----------
 const SHIP_PTS = [[0, 44], [10, 34], [17, 16], [18, -10], [17, -30], [11, -36], [-11, -36], [-17, -30], [-18, -10], [-17, 16], [-10, 34]];
 function hullShape(s = 1) { const sh = new THREE.Shape(); SHIP_PTS.forEach(([x, y], i) => i ? sh.lineTo(x * s, y * s) : sh.moveTo(x * s, y * s)); return sh; }
-function makeShip() {
+function texClone(t, r) { const m = t.map.clone(), n = t.normal.clone(); m.needsUpdate = n.needsUpdate = true; m.repeat.set(r, r); n.repeat.set(r, r); return [m, n]; }
+function snowMat() { const [m, n] = texClone(snowTex(), 1 / 120); return new THREE.MeshStandardMaterial({ color: 0xffffff, map: m, normalMap: n, normalScale: new THREE.Vector2(.7, .7), roughness: .88 }); }
+export function setShip(cls, acc) {
+  const key = cls + JSON.stringify(acc); if (key === lastShipKey) return; lastShipKey = key;
+  if (shipModel) { ship.remove(shipModel); shipModel.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  windowMats = windowMats.filter(m => !m.userData.ship);
+  shipModel = makeShipModel(cls, acc); ship.add(shipModel);
+  const sc = SHIPS[cls].scale; ship.scale.setScalar(sc);
+  viewScale = 1 + (sc - 1) * .65; resize(W, H);
+  lastSkin = ""; lastBld = "";             // Farben & Station neu anwenden (Fensterlichter)
+}
+function makeShipModel(cls, acc) {
   const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
+  const [hm, hn] = texClone(hullTex(), 1 / 42), [dm, dn] = texClone(deckTex(), 1 / 14);
   const std = (c, r = .45, m = .15) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const mats = shipParts.mats = { hull: std(0xc62828, .35, .25), low: std(0x7f0000, .5, .2), deck: std(0xeceff1, .7, 0), cab: std(0xfafafa, .4, .1), stripe: std(0xffffff, .4, .1), metal: std(0x546e7a, .3, .7), dark: std(0x1c262b, .6, .3), yellow: std(0xffb300, .4, .3) };
+  const mats = shipParts.mats = {
+    hull: new THREE.MeshStandardMaterial({ color: 0xc62828, map: hm, normalMap: hn, roughness: .38, metalness: .35 }),
+    low: new THREE.MeshStandardMaterial({ color: 0x7f0000, map: hm, normalMap: hn, roughness: .55, metalness: .3 }),
+    deck: new THREE.MeshStandardMaterial({ color: 0xeceff1, map: dm, normalMap: dn, roughness: .7, metalness: .2 }),
+    cab: std(0xfafafa, .4, .1), stripe: std(0xffffff, .4, .1), metal: new THREE.MeshStandardMaterial({ color: 0x78909c, map: hm, normalMap: hn, roughness: .3, metalness: .75 }),
+    dark: std(0x1c262b, .6, .3), yellow: std(0xffb300, .4, .3), rail: std(0xeceff1, .4, .6)
+  };
   const add = (geo, mat, x, y, z, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-  const ex = (sh, d, bev) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: !!bev, bevelThickness: bev || 0, bevelSize: bev || 0, bevelSegments: 2, curveSegments: 6 }).rotateX(-Math.PI / 2);
+  const ex = (sh, d, bev) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: !!bev, bevelThickness: bev || 0, bevelSize: bev || 0, bevelSegments: 3, curveSegments: 6 }).rotateX(-Math.PI / 2);
   add(ex(hullShape(.97), 7, 1), mats.low, 0, -6, 0);
   add(ex(hullShape(1), 8, 1.2), mats.hull, 0, 1, 0);
-  add(ex(hullShape(.88), 1, 0), mats.deck, 0, 10.2, 0);
+  add(ex(hullShape(.9), 1, 0), mats.deck, 0, 10.2, 0);
   // Eisbrecher-Bug (Stahlpanzer)
   const bow = new THREE.Shape(); [[0, 46], [11, 33], [16, 18], [-16, 18], [-11, 33]].forEach(([x, y], i) => i ? bow.lineTo(x, y) : bow.moveTo(x, y));
   add(ex(bow, 9, 1.4), mats.metal, 0, -4, 0);
-  // Zierstreifen
-  for (const sx of [-1, 1]) { const st = add(new THREE.BoxGeometry(1, 2, 44), mats.stripe, sx * 18.3, 6.5, -2); st.rotation.y = sx * .02; }
-  // Laderaum-Luke + Ladung
-  add(new THREE.BoxGeometry(16, 3, 16), mats.dark, 0, 12, -14);
-  shipParts.load = add(new THREE.BoxGeometry(14, 1, 14), new THREE.MeshStandardMaterial({ color: 0x4fc3f7, roughness: .2, metalness: .1, emissive: 0x0277bd, emissiveIntensity: .3 }), 0, 13, -14);
-  // Kran
-  const crane = new THREE.Group(); crane.position.set(-8, 12, -4); body.add(crane);
-  add(new THREE.CylinderGeometry(1.4, 1.8, 10, 10), mats.yellow, 0, 5, 0, crane);
-  const arm = add(new THREE.BoxGeometry(2, 2, 22), mats.yellow, 0, 11, -9, crane); arm.rotation.x = .35;
+  // Wasserlinie + Zierstreifen
+  for (const sx of [-1, 1]) { const st = add(new THREE.BoxGeometry(1, cls >= 3 ? 3.2 : 2, 46), mats.stripe, sx * 18.4, 6.5, -2); st.rotation.y = sx * .02; }
+  // Reling
+  const rp = SHIP_PTS.map(([x, y]) => [x * .9, -y * .9]);
+  for (let i = 0; i < rp.length; i++) {
+    const a = rp[i], b = rp[(i + 1) % rp.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (Math.abs(a[1]) > 30 && Math.abs(b[1]) > 30 && a[1] > 0) continue;   // Heck offen lassen
+    const r = add(new THREE.CylinderGeometry(.35, .35, len, 6), mats.rail, (a[0] + b[0]) / 2, 14, (a[1] + b[1]) / 2); r.rotation.set(Math.PI / 2, 0, 0); r.rotation.y = 0; r.lookAt(r.position.x + (b[0] - a[0]), 14, r.position.z + (b[1] - a[1])); r.rotateX(Math.PI / 2);
+    for (let k = 0; k < len; k += 5) { const t = k / len; add(new THREE.CylinderGeometry(.3, .3, 3.6, 5), mats.rail, a[0] + (b[0] - a[0]) * t, 12.3, a[1] + (b[1] - a[1]) * t); if (acc.kette && (k / 5) % 2 === 0) { const bl = add(new THREE.SphereGeometry(.75, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), a[0] + (b[0] - a[0]) * t, 14.8, a[1] + (b[1] - a[1]) * t); bulbs.push(bl); } }
+  }
+  // Ladefläche (Ladung wird als Blöcke gestapelt)
+  add(new THREE.BoxGeometry(20, 1.2, 26), new THREE.MeshStandardMaterial({ color: 0x8a9aa3, map: dm, normalMap: dn, roughness: .6, metalness: .4 }), 0, 11.4, -16);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(1, 2.4, 26), mats.yellow, sx * 10.2, 12.2, -16);
+  const cg = new THREE.BoxGeometry(5.2, 5.2, 5.2); const it = iceTex(9), [cm, cn] = [it.map.clone(), it.normal.clone()]; cm.needsUpdate = cn.needsUpdate = true; cm.repeat.set(.08, .08); cn.repeat.set(.08, .08);
+  cargoMesh = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0xffffff, map: cm, normalMap: cn, roughness: .25, metalness: .1 }), 48);
+  cargoMesh.castShadow = true; cargoMesh.count = 0; cargoMesh.frustumCulled = false; cargoMesh.setColorAt(0, tmpC.set(1, 1, 1)); body.add(cargoMesh);
+  // Kran(e)
+  const crane = (x, z) => { const c = new THREE.Group(); c.position.set(x, 12, z); body.add(c); add(new THREE.CylinderGeometry(1.4, 1.8, 10, 10), mats.yellow, 0, 5, 0, c); const arm = add(new THREE.BoxGeometry(2, 2, 22), mats.yellow, 0, 11, -9, c); arm.rotation.x = .35; add(new THREE.CylinderGeometry(.2, .2, 9, 4), mats.dark, 0, 7, -18, c); return c; };
+  shipParts.cranes = [crane(-10.5, 1)]; if (cls >= 2) shipParts.cranes.push(crane(10.5, 1));
+  if (cls >= 4) { shipParts.cranes.push(crane(-10, -34)); }
   // Aufbauten
   add(new THREE.BoxGeometry(26, 12, 20), mats.cab, 0, 17, 12);
   add(new THREE.BoxGeometry(32, 2, 9), mats.cab, 0, 24, 6);
-  const win = new THREE.MeshStandardMaterial({ color: 0x0d2a40, roughness: .1, metalness: .3, emissive: 0xffe08a, emissiveIntensity: 0 }); windowMats.push(win);
+  const win = new THREE.MeshStandardMaterial({ color: 0x0d2a40, roughness: .05, metalness: .5, emissive: 0xffe08a, emissiveIntensity: 0 }); win.userData.ship = true; windowMats.push(win);
   add(new THREE.BoxGeometry(26.4, 3, 20.4), win, 0, 19.5, 12);
   add(new THREE.BoxGeometry(18, 7, 12), mats.cab, 0, 28, 13);
   add(new THREE.BoxGeometry(18.4, 2.4, 12.4), win, 0, 29.5, 13);
+  if (cls >= 2) { add(new THREE.BoxGeometry(12, 5, 8), mats.cab, 0, 34, 14); add(new THREE.BoxGeometry(12.4, 1.8, 8.4), win, 0, 35, 14); }
   // Mast + Radar
-  add(new THREE.CylinderGeometry(.8, .8, 16, 8), mats.metal, 0, 39, 15);
-  shipParts.radar = add(new THREE.BoxGeometry(12, 1, 1.6), mats.stripe, 0, 44, 15);
-  // Schornstein
-  add(new THREE.CylinderGeometry(4.5, 5, 16, 20), mats.hull, 0, 30, 26);
-  add(new THREE.CylinderGeometry(4.6, 4.6, 3, 20), mats.stripe, 0, 33, 26);
-  add(new THREE.CylinderGeometry(4.6, 4.6, 1.5, 20), mats.dark, 0, 38.4, 26);
+  const mastH = cls >= 3 ? 22 : 16;
+  add(new THREE.CylinderGeometry(.8, .8, mastH, 8), mats.metal, 0, 31 + mastH / 2, 15);
+  shipParts.radar = add(new THREE.BoxGeometry(12, 1, 1.6), mats.stripe, 0, 31 + mastH - 2, 15);
+  if (cls >= 4) for (const sx of [-1, 1]) add(new THREE.SphereGeometry(3, 16, 12), mats.stripe, sx * 9, 33, 18);
+  // Schornstein(e)
+  const funnel = (x, z) => { add(new THREE.CylinderGeometry(4.5, 5, 16, 24), mats.hull, x, 30, z); add(new THREE.CylinderGeometry(4.6, 4.6, 3, 24), mats.stripe, x, 33, z); add(new THREE.CylinderGeometry(4.6, 4.6, 1.5, 24), mats.dark, x, 38.4, z); };
+  const fz = cls >= 1 ? 19 : 26; shipParts.funnels = cls >= 2 ? [[-5.5, fz], [5.5, fz]] : [[0, fz]]; shipParts.funnels.forEach(([x, z]) => funnel(x, z));
   // Rettungsboote
-  for (const sx of [-1, 1]) { const rb = add(new THREE.CapsuleGeometry(2.2, 8, 4, 8), new THREE.MeshStandardMaterial({ color: 0xff6d00, roughness: .5 }), sx * 15, 15, 20); rb.rotation.x = Math.PI / 2; }
+  for (const sx of [-1, 1]) { const rb = add(new THREE.CapsuleGeometry(2.2, 8, 4, 8), std(0xff6d00, .5), sx * 15, 15, 20); rb.rotation.x = Math.PI / 2; }
+  // Hubschrauber-Landeplatz
+  if (cls >= 1) { add(new THREE.CylinderGeometry(9.5, 9.5, 1, 32), new THREE.MeshStandardMaterial({ map: helipadTex(), roughness: .6 }), 0, 13, 30).rotation.y = Math.PI / 2; for (const [x, z] of [[-6, 26], [6, 26], [-6, 35], [6, 35]]) add(new THREE.CylinderGeometry(.6, .6, 3, 6), mats.metal, x, 11.5, z); }
+  // Atom-Zeichen
+  if (cls >= 3) { const n = add(new THREE.CircleGeometry(5, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: nukeTex(), roughness: .5 }), 0, 11.3, -34); n.castShadow = false; }
+  // --- Zubehör ---
+  if (acc.saege) { const teeth = [[0, 46], [5.5, 40], [11, 33], [13.5, 26], [-5.5, 40], [-11, 33], [-13.5, 26]]; for (const [x, y] of teeth) { const c = add(new THREE.ConeGeometry(1.6, 5, 6), mats.metal, x * 1.03, 0, -y * 1.03); c.rotation.x = -Math.PI / 2; c.rotation.z = -Math.atan2(x, y); } }
+  if (acc.nitro) for (const sx of [-1, 1]) { const t = add(new THREE.CapsuleGeometry(2, 9, 6, 12), std(0xcfd8dc, .2, .9), sx * 11, 14, 33); t.rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(1.4, 10, 8), std(0xd50000, .4, .2), sx * 11, 14, 27.5); }
+  if (acc.kanone) { const k = new THREE.Group(); k.position.set(0, 11.5, -31); body.add(k); add(new THREE.CylinderGeometry(3.2, 3.8, 3, 16), mats.metal, 0, 1.5, 0, k); add(new THREE.BoxGeometry(4, 3, 5), mats.hull, 0, 4.2, 0, k); const b = add(new THREE.CylinderGeometry(.8, 1, 9, 10), mats.metal, 0, 4.5, -5, k); b.rotation.x = Math.PI / 2 - .15; shipParts.cannon = k; }
+  if (acc.licht) for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(3, 2.4, 3), mats.dark, sx * 6, 33.5, 8); add(new THREE.CircleGeometry(1.1, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.5 }), sx * 6, 33.5, 6.45).rotation.y = Math.PI; }
+  if (acc.sonar) add(new THREE.SphereGeometry(3.4, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), std(0xffffff, .3, .1), 0, cls >= 2 ? 36.5 : 31.5, 10);
+  if (acc.flagge) { flag = add(new THREE.PlaneGeometry(9, 5.6, 8, 1).translate(4.5, 0, 0), new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: .8 }), 0, 31 + mastH + 1, 15); } else flag = null;
   // Positionslichter
   shipParts.red = add(new THREE.SphereGeometry(1.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xff1744, emissiveIntensity: 2 }), -16.5, 25, 6);
   shipParts.green = add(new THREE.SphereGeometry(1.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0x00e676, emissive: 0x00e676, emissiveIntensity: 2 }), 16.5, 25, 6);
-  shipParts.body = body;
+  shipParts.body = body; shipParts.licht = !!acc.licht;
+  if (!acc.kette) bulbs = bulbs.filter(b => b.parent && b.parent.parent === grp);
+  bulbs = []; body.traverse(o => { if (o.material && o.material.isMeshBasicMaterial && o.geometry.type === "SphereGeometry") bulbs.push(o); });
   return grp;
 }
 export function setSkin(k) {
   const key = k.id; if (key === lastSkin) return; lastSkin = key;
   const m = shipParts.mats; m.hull.color.set(k.hull); m.low.color.set(k.hull2); m.deck.color.set(k.deck); m.cab.color.set(k.cab); m.stripe.color.set(k.stripe);
+}
+function makeHeli() {
+  const g = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: .35, metalness: .3 }), wh = new THREE.MeshStandardMaterial({ color: 0xeceff1, roughness: .4 }), dk = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: .4, metalness: .6 });
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  add(new THREE.SphereGeometry(4, 18, 14), red, 0, 4, 0).scale.set(1, .9, 1.5);
+  add(new THREE.SphereGeometry(2.8, 14, 10), new THREE.MeshStandardMaterial({ color: 0x81d4fa, roughness: .05, metalness: .4 }), 0, 4.8, -3.6).scale.set(1, .8, 1);
+  add(new THREE.CylinderGeometry(.9, .5, 11, 10).rotateX(Math.PI / 2), red, 0, 4.6, 9);
+  add(new THREE.BoxGeometry(.4, 3.4, 2), wh, 0, 6, 14);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.6, .5, 10), dk, sx * 3, 0, 0);
+  add(new THREE.CylinderGeometry(.5, .5, 2, 6), dk, 0, 8, 0);
+  const rot = new THREE.Group(); rot.position.set(0, 9, 0); g.add(rot);
+  for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(26, .25, 1.4), dk); b.rotation.y = r; rot.add(b); }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(13, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: .12, depthWrite: false })); rot.add(disc);
+  const tail = new THREE.Group(); tail.position.set(1, 6, 14); g.add(tail); for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.2, 5, .6), dk); b.rotation.x = r; tail.add(b); }
+  g.userData = { rot, tail }; g.visible = false; return g;
 }
 function makeViking() {
   const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: .8 });
@@ -307,17 +371,18 @@ export function buildStation(bld, dockR) {
   const key = JSON.stringify(bld) + dockR; if (key === lastBld) return; lastBld = key;
   if (stationRoot) { stationRoot.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene.remove(stationRoot); }
   if (lhBeam) scene.remove(lhBeam);
-  stationRoot = new THREE.Group(); scene.add(stationRoot); windowMats.length = 2; dockLights.forEach(l => scene.remove(l)); dockLights = [];
+  stationRoot = new THREE.Group(); scene.add(stationRoot); windowMats = windowMats.filter(m => m.userData.ship); dockLights.forEach(l => scene.remove(l)); dockLights = [];
   const std = (c, r = .7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const add = (geo, mat, x, y, z, p = stationRoot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   // Land (Schnee)
   const sh = new THREE.Shape(); sh.moveTo(-2500, -LAND_Y);
   for (let x = -2500; x <= 3700; x += 20) sh.lineTo(x, -(LAND_Y + Math.sin(x * .02) * 8 + (Math.abs(x - 600) < 140 ? 30 : 0)));
   sh.lineTo(3700, -6000); sh.lineTo(-2500, -6000);
-  const land = add(new THREE.ExtrudeGeometry(sh, { depth: 14, bevelEnabled: true, bevelThickness: 4, bevelSize: 6, bevelSegments: 3, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, -8, 0), std(0xf4f9fc, .85), 0, 0, 0);
+  const land = add(new THREE.ExtrudeGeometry(sh, { depth: 14, bevelEnabled: true, bevelThickness: 4, bevelSize: 6, bevelSegments: 3, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, -8, 0), snowMat(), 0, 0, 0);
   land.castShadow = false;
   // Steg
-  const wood = std(0x8d6e63, .8);
+  const wt = woodTex(), wm = wt.map.clone(), wn = wt.normal.clone(); wm.needsUpdate = wn.needsUpdate = true; wm.repeat.set(.02, .03); wn.repeat.set(.02, .03);
+  const wood = new THREE.MeshStandardMaterial({ color: 0xd7b894, map: wm, normalMap: wn, roughness: .85 });
   add(new THREE.BoxGeometry(80, 4, 92), wood, 600, 7, 2425);
   for (let z = 2384; z < 2470; z += 8) add(new THREE.BoxGeometry(80, .6, 1), std(0x5d4037), 600, 9.3, z);
   for (const [x, z] of [[562, 2382], [638, 2382], [562, 2420], [638, 2420]]) add(new THREE.CylinderGeometry(2.6, 2.6, 22, 10), std(0x4e342e), x, 3, z);
@@ -326,14 +391,16 @@ export function buildStation(bld, dockR) {
   add(new THREE.BoxGeometry(250, 1, 14), std(0x1c262b, .9), 595, 14.2, 2468);
   // Lager
   const store = new THREE.Group(); store.position.set(STORE.x, 8, STORE.y + 10); stationRoot.add(store);
-  add(new THREE.BoxGeometry(90, 26, 60), std(0x90a4ae, .6), 0, 13, 10, store);
+  { const ct = corrugatedTex(), cm = ct.map.clone(), cn = ct.normal.clone(); cm.needsUpdate = cn.needsUpdate = true; cm.repeat.set(1.5, 1); cn.repeat.set(1.5, 1);
+    add(new THREE.BoxGeometry(90, 26, 60), new THREE.MeshStandardMaterial({ color: 0x90a4ae, map: cm, normalMap: cn, roughness: .5, metalness: .35 }), 0, 13, 10, store); }
   add(new THREE.BoxGeometry(96, 4, 66), std(0x546e7a, .5, .3), 0, 28, 10, store);
   add(new THREE.BoxGeometry(30, 20, 2), std(0x37474f), 0, 10, -21, store);
   const sl = labelSprite("LAGER", "#e3f2fd", 13); sl.position.set(STORE.x, 52, STORE.y + 20); stationRoot.add(sl);
   // Fabriken
   const factory = (x, z, col, label) => {
     const f = new THREE.Group(); f.position.set(x, 8, z); stationRoot.add(f);
-    add(new THREE.BoxGeometry(120, 34, 80), std(col, .55), 0, 17, 0, f);
+    const ct = corrugatedTex(), cm = ct.map.clone(), cn = ct.normal.clone(); cm.needsUpdate = cn.needsUpdate = true; cm.repeat.set(2, 1); cn.repeat.set(2, 1);
+    add(new THREE.BoxGeometry(120, 34, 80), new THREE.MeshStandardMaterial({ color: col, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 17, 0, f);
     for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(13, 13, 80, 3).rotateX(-Math.PI / 2), std(0xeceff1, .5, .2), -45 + i * 30, 38, 0, f);
     const win = new THREE.MeshStandardMaterial({ color: 0x263238, emissive: 0xffd180, emissiveIntensity: .1, roughness: .2 }); windowMats.push(win);
     for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(16, 12, 1), win, -45 + i * 30, 20, -40.5, f);
@@ -394,6 +461,14 @@ export function buildStation(bld, dockR) {
   for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; if (DOCK_POS.y + Math.sin(a) * dockR > LAND_Y - 6) continue; const d = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1, dockR * .09), dash); d.position.set(Math.cos(a) * dockR, .6, Math.sin(a) * dockR); d.rotation.y = -a; dockRoot.add(d); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; if (DOCK_POS.y + Math.sin(a) * dockR > LAND_Y - 10) continue; const b = new THREE.Mesh(new THREE.SphereGeometry(5, 14, 10), std(i % 2 ? 0xff5722 : 0xffffff, .4)); b.position.set(Math.cos(a) * dockR, 2, Math.sin(a) * dockR); b.castShadow = true; b.userData.bob = i; dockRoot.add(b); }
   const dl = labelSprite("⚓ ENTLADEN", "#ffe082", 14); dl.position.set(0, 26, -dockR - 6); dockRoot.add(dl);
+  // Lagerstapel (wie bei Bulldozer Master) und Geldbündel vor der Fabrik
+  { const it = iceTex(9), m = it.map.clone(), n = it.normal.clone(); m.needsUpdate = n.needsUpdate = true; m.repeat.set(.1, .1); n.repeat.set(.1, .1);
+    pileMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(7.4, 7.4, 7.4), new THREE.MeshStandardMaterial({ color: 0xffffff, map: m, normalMap: n, roughness: .3, metalness: .1 }), 160);
+    pileMesh.castShadow = pileMesh.receiveShadow = true; pileMesh.count = 0; pileMesh.frustumCulled = false; pileMesh.setColorAt(0, tmpC.set(1, 1, 1)); stationRoot.add(pileMesh); }
+  cashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 2.4, 5.6), new THREE.MeshStandardMaterial({ map: cashTex(), roughness: .7 }), 60);
+  cashMesh.castShadow = true; cashMesh.count = 0; cashMesh.frustumCulled = false; stationRoot.add(cashMesh);
+  add(new THREE.BoxGeometry(40, 1.5, 26), new THREE.MeshStandardMaterial({ color: 0x5d4037, map: wm, roughness: .8 }), 785, 10.5, 2458);
+  add(new THREE.BoxGeometry(44, 1.5, 44), new THREE.MeshStandardMaterial({ color: 0x5d4037, map: wm, roughness: .8 }), STORE.x - 62, 10.5, STORE.y - 30);
   // Lichter der Station (nachts)
   for (const [x, z] of [[FACT.x, FACT.y - 50], [600, 2400], [STORE.x, STORE.y - 40]]) { const p = new THREE.PointLight(0xffc870, 0, 420, 1.6); p.position.set(x, 50, z); scene.add(p); dockLights.push(p); }
 }
@@ -444,7 +519,7 @@ export function render(st) {
   const { t, dt, ship: sh, blocks, items, flyers, drones, animals, night, turbo, storage, cargoFill, autopilot } = st;
   timeU.value = t;
   // Kamera folgt dem Schiff (sanft)
-  const vw = VIEW_W, tx = THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = THREE.MathUtils.clamp(sh.y - 40, 150, WH - 280);
+  const vw = VIEW_W * viewScale, tx = THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
   camT.x += (tx - camT.x) * Math.min(1, dt * 4); camT.z += (tz - camT.z) * Math.min(1, dt * 4);
   const shake = sh.shake > 0 ? (Math.random() - .5) * 3 : 0;
   camera.position.set(camT.x + shake, Math.sin(PITCH) * camDist, camT.z + Math.cos(PITCH) * camDist + shake);
@@ -457,7 +532,7 @@ export function render(st) {
   scene.environmentIntensity = .18 + day * .55;
   const skyC = tmpC.set(zone.sky).lerp(C("#071426"), night * .88); if (dusk > 0) skyC.lerp(C("#ff9e6b"), dusk * .35);
   scene.background.copy(skyC); scene.fog.color.copy(skyC); scene.fog.near = camDist * 1.05; scene.fog.far = camDist * 2.6;
-  headLight.intensity = night > .35 ? (night - .35) * 9000 : 0;
+  headLight.intensity = night > .35 ? (night - .35) * (shipParts.licht ? 22000 : 9000) : 0;
   dockLights.forEach(l => { l.intensity = l === lhSpot ? night * 120000 : night * 26000; });
   windowMats.forEach(m => m.emissiveIntensity = .05 + night * 1.6);
   if (lhBeam) { const a = t * .7; lhBeam.rotation.set(0, a, 0); lhBeam.material.opacity = .02 + night * .14; if (lhSpot) lhSpot.target.position.set(95 + Math.sin(a) * -800, 0, 2470 + Math.cos(a) * -800); }
@@ -465,12 +540,24 @@ export function render(st) {
   ship.position.set(sh.x, Math.sin(t * 1.6) * .7 - (turbo ? .5 : 0), sh.y);
   ship.rotation.set(Math.sin(t * 1.1) * .012 + (turbo ? -.03 : 0), -sh.a, Math.sin(t * 1.3) * .02 - sh.turn * .08);
   shipParts.radar.rotation.y = t * 3;
-  shipParts.load.scale.y = .2 + cargoFill * 9; shipParts.load.position.y = 12 + cargoFill * 4.5;
+  // Ladung als Blöcke auf dem Deck
+  { const cg = st.cargo, show = Math.min(48, cg.length > 48 ? Math.round(cargoFill * 48) : cg.length);
+    for (let i = 0; i < show; i++) { const t = cg[Math.floor(i * cg.length / Math.max(show, 1))] || "wasser", L = Math.floor(i / 12), j = i % 12, x = (j % 3 - 1) * 5.9, z = -25 + Math.floor(j / 3) * 5.9;
+      tmpM.compose(tmpV.set(x, 14.6 + L * 5.4, z), tmpQ.identity(), tmpS.set(1, 1, 1)); cargoMesh.setMatrixAt(i, tmpM); cargoMesh.setColorAt(i, tmpC.set(ITEMS[t] ? ITEMS[t].col : "#fff")); }
+    cargoMesh.count = show; cargoMesh.instanceMatrix.needsUpdate = true; if (cargoMesh.instanceColor) cargoMesh.instanceColor.needsUpdate = true; }
+  shipParts.cranes.forEach((c, i) => c.rotation.y = Math.sin(t * .4 + i * 2) * .5);
+  bulbs.forEach((b, i) => b.material.color.setHSL(((i * .17 + t * .3) % 1), 1, Math.sin(t * 4 + i) > 0 ? .6 : .35));
+  if (flag) { const p = flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * .6 - t * 6) * x * .12); } p.needsUpdate = true; flag.rotation.y = Math.PI / 2 + sh.a * 0; }
+  // Hubschrauber
+  { const hl = st.heli, on = st.acc && st.acc.heli && st.shipCls >= 1; heliMesh.visible = !!on;
+    if (on) { const s2 = SHIPS[st.shipCls].scale; heliMesh.scale.setScalar(Math.max(1, s2 * .9));
+      if (!hl.out) { heliMesh.position.set(sh.x - Math.sin(sh.a) * 30 * s2, ship.position.y + 13.6 * s2, sh.y + Math.cos(sh.a) * 30 * s2); heliMesh.rotation.set(0, -sh.a, 0); heliMesh.userData.rot.rotation.y += dt * 2; }
+      else { heliMesh.position.set(hl.x, 13 * s2 + hl.h + Math.sin(t * 3) * 1.2, hl.y); heliMesh.rotation.set(-.12, -hl.a, 0); heliMesh.userData.rot.rotation.y += dt * 40; heliMesh.userData.tail.rotation.x += dt * 50; } } }
   const blink = Math.sin(t * 5) > 0 ? 2.5 : .3; shipParts.red.material.emissiveIntensity = blink; shipParts.green.material.emissiveIntensity = blink;
   shipParts.body.position.x = sh.shake > 0 ? (Math.random() - .5) * 1.5 : 0;
   // Schornsteinrauch + Kielwasser
   const hx = Math.sin(sh.a), hy = -Math.cos(sh.a);
-  if (Math.random() < .35 + (turbo ? .4 : 0)) fxSmoke(sh.x - hx * 26, sh.y - hy * 26, 46, -hx * 12 + (Math.random() - .5) * 8, -hy * 12 + 10, turbo ? 14 : 9);
+  { const s2 = ship.scale.x; for (const [fx, fz] of shipParts.funnels) if (Math.random() < .3 + (turbo ? .4 : 0)) { const wx = sh.x + (Math.cos(sh.a) * fx - hx * fz) * s2, wz = sh.y + (Math.sin(sh.a) * fx - hy * fz) * s2; fxSmoke(wx, wz, 40 * s2, -hx * 12 + (Math.random() - .5) * 8, -hy * 12 + 10, (turbo ? 14 : 9) * s2); } }
   wakeT -= dt;
   if (sh.sp > 15 && wakeT <= 0) { wakeT = .045; for (const side of [-1, 1]) { const w = pick(wakes, o => !o.userData.on); if (!w) break; const px = Math.cos(sh.a) * side, py = Math.sin(sh.a) * side; w.userData = { on: true, x: sh.x - hx * 34 + px * 10, y: sh.y - hy * 34 + py * 10, vx: px * 22 * side * side, vy: py * 22, t: 0, life: 1.8, s: 16 + sh.sp * .03, rot: Math.random() * 6 }; w.visible = true; } }
   if (turbo) fxSpray(sh.x + hx * 40, sh.y + hy * 40, sh.a, 3);
@@ -511,8 +598,12 @@ export function render(st) {
   // Förderband & Lagerhaufen
   n = 0; for (let i = 0; i < Math.min(10, storage.length); i++) putSprite(beltSprites, n++, storage[i], 470 + ((t * 40 + i * 25) % 250), 2468, 21, 16);
   for (let i = n; i < beltSprites.length; i++) beltSprites[i].visible = false;
-  n = 0; for (let i = 0; i < Math.min(18, storage.length); i++) putSprite(pileSprites, n++, storage[storage.length - 1 - i], STORE.x - 30 + (i % 6) * 12, STORE.y - 32, 14 + Math.floor(i / 6) * 9, 16);
-  for (let i = n; i < pileSprites.length; i++) pileSprites[i].visible = false;
+  if (pileMesh) { const n2 = Math.min(160, storage.length);
+    for (let i = 0; i < n2; i++) { const t2 = storage[storage.length - 1 - i], L = Math.floor(i / 16), j = i % 16; tmpM.compose(tmpV.set(STORE.x - 62 + (j % 4 - 1.5) * 8.2, 15.2 + L * 7.6, STORE.y - 30 + (Math.floor(j / 4) - 1.5) * 8.2), tmpQ.identity(), tmpS.set(1, 1, 1)); pileMesh.setMatrixAt(i, tmpM); pileMesh.setColorAt(i, tmpC.set(ITEMS[t2] ? ITEMS[t2].col : "#fff")); }
+    pileMesh.count = n2; pileMesh.instanceMatrix.needsUpdate = true; if (pileMesh.instanceColor) pileMesh.instanceColor.needsUpdate = true; }
+  if (cashMesh) { const n3 = Math.max(0, Math.min(60, Math.floor(Math.log10(st.money + 1) * 7)));
+    for (let i = 0; i < n3; i++) { const L = Math.floor(i / 6), j = i % 6; tmpM.compose(tmpV.set(774 + (j % 3) * 11, 12.4 + L * 2.5, 2452 + Math.floor(j / 3) * 6.2), tmpQ.setFromEuler(tmpE.set(0, ((i * 7) % 5 - 2) * .02, 0)), tmpS.set(1, 1, 1)); cashMesh.setMatrixAt(i, tmpM); }
+    cashMesh.count = n3; cashMesh.instanceMatrix.needsUpdate = true; }
   // Drohnen
   while (droneMeshes.length < drones.length) droneMeshes.push(makeDrone());
   droneMeshes.forEach((m, i) => { const d = drones[i]; m.visible = !!d; if (!d) return; m.position.set(d.x, 42 + Math.sin(t * 3 + i) * 2, d.y); m.rotation.set(0, -d.a, 0); m.userData.rot.forEach((r, k) => r.rotation.y = t * 40 + k); m.userData.box.visible = d.carry.length > 0; m.userData.lamp.material.emissiveIntensity = Math.sin(t * 8 + i) > 0 ? 3 : .2; });
