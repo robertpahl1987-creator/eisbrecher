@@ -1,0 +1,54 @@
+plugins { id 'com.android.application' }
+
+// Versionsnummer kommt automatisch aus GitHub Actions (Build-Nummer)
+def run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'de.baasner.eisbrecher'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'de.baasner.eisbrecher'
+        minSdk 26
+        targetSdk 34
+        versionCode 100 + run
+        versionName "1.0." + run
+    }
+    buildFeatures { buildConfig true }
+
+    // Fester Schlüssel, damit Updates über die alte App installiert werden können
+    signingConfigs {
+        fest {
+            storeFile rootProject.file('keys/app.keystore')
+            storePassword 'android'
+            keyAlias 'eisbrecher'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fest }
+        release { minifyEnabled false; signingConfig signingConfigs.fest }
+    }
+
+    // Zwei Apps aus einem Code: Test-App (nur für Robert) und Spiel (für andere)
+    flavorDimensions 'art'
+    productFlavors {
+        testapp {
+            dimension 'art'
+            applicationIdSuffix '.test'
+            resValue 'string', 'app_name', 'Eisbrecher TEST'
+            buildConfigField 'boolean', 'IS_TEST', 'true'
+            buildConfigField 'String', 'APK_NAME', '"Eisbrecher-Test.apk"'
+        }
+        spiel {
+            dimension 'art'
+            resValue 'string', 'app_name', 'Eisbrecher-König'
+            buildConfigField 'boolean', 'IS_TEST', 'false'
+            buildConfigField 'String', 'APK_NAME', '"Eisbrecher.apk"'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.12.0'
+}

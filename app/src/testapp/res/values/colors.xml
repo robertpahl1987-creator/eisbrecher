@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Test-App bekommt ein lila Symbol, damit man sie nicht verwechselt -->
+    <color name="icon_bg">#7b1fa2</color>
+</resources>
