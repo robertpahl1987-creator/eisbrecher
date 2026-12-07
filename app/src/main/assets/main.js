@@ -25,7 +25,7 @@ function freshSave() {
 }
 let S = freshSave();
 for (const k of [SAVE_KEY, SAVE_KEY + "_b"]) { try { const raw = localStorage.getItem(k); if (raw) { S = Object.assign(freshSave(), JSON.parse(raw)); break; } } catch (e) {} }
-let booted = false;
+let booted = false, nightNow = 0;
 function save() { if (!booted) return; S.saved = Date.now(); S.cam = R.camState ? R.camState() : S.cam; S.trees = trees.map(t => [Math.round(t.x), Math.round(t.z), +t.g.toFixed(3), t.k, +t.sc.toFixed(2), +t.rot.toFixed(2)]); S.rocks = rocks.map(r => [r.tx, r.ty, r.n, r.v]);
   S.buildings = B.map(b => ({ uid: b.uid, type: b.type, tx: b.tx, ty: b.ty, rot: b.rot, v: b.v, done: b.done, used: b.used, got: b.got, inp: b.inp, out: b.out, staffed: b.staffed }));
   S.fields = fields.map(f => [f.tx, f.ty, +f.g.toFixed(3), f.farm]); S.pop = Math.max(S.pop, 1); S.roads = []; S.wear = []; for (let i = 0; i < N * N; i++) { if (roads[i]) S.roads.push(i); if (wear[i] > 20) S.wear.push([i, Math.round(wear[i])]); } const js = JSON.stringify(S); try { localStorage.setItem(SAVE_KEY, js); localStorage.setItem(SAVE_KEY + "_b", js); lastSaved = Date.now(); const ic = document.getElementById("saveIc"); if (ic) { ic.classList.remove("on"); void ic.offsetWidth; ic.classList.add("on"); } } catch (e) { toast("⚠️ Speichern fehlgeschlagen – Handyspeicher voll?", 3); } }
@@ -140,8 +140,9 @@ function assignJobs() {
   for (const b of B) { if (!idle.length) break; if (!b.done || BDEF[b.type].store || b.out - b.outRes <= 0) continue; const [x, z] = bDoor(b), st = nearestStorage(x, z); if (!st) continue; const p = take(x, z); if (!p) break; b.outRes++; p.job = "carry"; p.task = { from: b.uid, to: st.uid, g: BDEF[b.type].out, st: "hin" }; }
 }
 const byUid = uid => B.find(b => b.uid === uid);
-function freeSettler(p) { p.job = "idle"; p.task = null; p.carry = null; p.work = false; p.hide = false; }
+function freeSettler(p) { p.job = "idle"; p.task = null; p.carry = null; p.work = false; p.hide = false; p.goal = null; }
 function updateCarrier(p, dt) {
+  p.hide = false; p.goal = null;
   const k = p.task, from = byUid(k.from), to = byUid(k.to);
   if (!to || (!from && k.st === "hin")) { if (k.st === "hin" && from && !BDEF[from.type].store) from.outRes = Math.max(0, from.outRes - 1); if (to) to.inc[k.g] = Math.max(0, (to.inc[k.g] || 0) - 1); if (from && BDEF[from.type].store && k.st === "hin") reserved[k.g] = Math.max(0, (reserved[k.g] || 0) - 1); if (k.st === "weg") addStock(k.g, 1); return freeSettler(p); }
   if (k.st === "hin") { const [x, z] = bDoor(from); if (walk(p, x, z, dt, 46 * Math.min(2, speedMul()))) {
@@ -154,10 +155,29 @@ function updateCarrier(p, dt) {
       else { to.inp[k.g] = (to.inp[k.g] || 0) + 1; to.inc[k.g] = Math.max(0, (to.inc[k.g] || 0) - 1); }
       freeSettler(p); } }
 }
-function updateIdle(p, dt) { const st = nearestStorage(p.x, p.z); if (!st) { p.sp = 0; return; } const [x, z] = bDoor(st); const ox = ((p.id * 37) % 140) - 70, oz = ((p.id * 53) % 50) + 8; if (dist(p.x, p.z, x + ox, z + oz) > 4) walk(p, x + ox, z + oz, dt, 30); else p.sp = 0; }
+// Freie Siedler: schlendern durchs Dorf, plaudern, besuchen Häuser und Markt – nachts schlafen sie zu Hause
+function updateIdle(p, dt) {
+  p.work = false;
+  const sleepy = nightNow > .8 && p.id % 4 !== 0; if (p.goal && p.goal.night !== sleepy) p.goal = null;
+  if (!p.goal) {
+    const night = sleepy, homes = B.filter(b => b.done && BDEF[b.type].house), spots = B.filter(b => b.done && ["hq", "wohn", "markt", "kirche", "lager", "baecker", "fischer"].includes(b.type));
+    if (night && homes.length) { const h = homes[p.id % homes.length], [x, z] = bDoor(h); p.goal = { x, z, wait: 9999, sleep: true, night: true }; }
+    else { const b = spots[Math.floor(Math.random() * spots.length)] || nearestStorage(p.x, p.z); if (!b) { p.sp = 0; return; }
+      let [x, z] = bDoor(b); for (let k = 0; k < 8; k++) { const ax = x + rnd(-90, 90), az = z + rnd(-40, 90), ti = tIdx(Math.max(0, Math.min(N - 1, Math.floor(ax / T))), Math.max(0, Math.min(N - 1, Math.floor(az / T)))); if (owned[ti] && map.type[ti] === GRASS && !occ[ti]) { x = ax; z = az; break; } }
+      // manchmal zu einem anderen freien Siedler gehen und plaudern
+      const buddy = Math.random() < .3 ? P.find(o => o !== p && o.job === "idle" && o.goal && o.goal.wait > 0 && dist(o.x, o.z, p.x, p.z) < 250) : null;
+      if (buddy) { x = buddy.x + rnd(-6, 6); z = buddy.z + rnd(4, 8); }
+      p.goal = { x, z, wait: 2 + Math.random() * (buddy ? 8 : 5), night: false }; }
+  }
+  const g = p.goal;
+  if (!g.arrived) { p.hide = false; if (walk(p, g.x, g.z, dt, g.night ? 26 : 16 + (p.id % 5) * 2)) g.arrived = true; return; }
+  p.sp = 0; if (g.sleep) { p.hide = true; return; }
+  g.wait -= dt; if (g.wait <= 0) p.goal = null;
+}
 
 // ================== Bauen ==================
 function updateBuilder(p, dt) {
+  p.hide = false; p.goal = null;
   const b = byUid(p.task.b); if (!b || b.done) { if (b) b.builder = null; return freeSettler(p); }
   const [cx, cz] = bCenter(b), s = BDEF[b.type].size, ang = (p.id % 4) * 1.57, tx = cx + Math.sin(ang) * s * T * .5, tz = cz + Math.cos(ang) * s * T * .5;
   if (!walk(p, tx, tz, dt, 40)) { p.work = false; return; }
@@ -177,7 +197,7 @@ const outCap = 6;
 function nearestIn(list, x, z, r, ok) { let best = null, bd = r; for (const o of list) { if (!ok(o)) continue; const d = dist(o.x, o.z, x, z); if (d < bd) { bd = d; best = o; } } return best; }
 function updateWorker(p, dt) {
   const b = byUid(p.task.b); if (!b) return freeSettler(p); const d = BDEF[b.type], [dx, dz] = bDoor(b), [cx, cz] = bCenter(b), spd = speedMul();
-  if (b.st === "go") { if (walk(p, dx, dz, dt, 40)) b.st = "home"; return; }
+  if (b.st === "go") { p.hide = false; p.goal = null; if (walk(p, dx, dz, dt, 40)) b.st = "home"; return; }
   // Verarbeiter: arbeitet an der Tür
   if (d.in) {
     p.x = dx; p.z = dz - 2; p.a = 0; p.sp = 0;
@@ -551,8 +571,8 @@ function loop(now) {
   roadT += dtR; if (roadT > 4) { roadT = 0; drawRoads(roads, wear); }
   slowT += dtR; if (slowT > 1) { slowT = 0; checkMission(); if (sel) renderInfo(); }
   saveT += dtR; if (saveT > 10) { saveT = 0; save(); }
-  const ph = ((S.time + S.dayOffset) % DAY) / DAY;
-  const nightLv = Math.max(0, Math.min(1, (Math.sin((ph - .25) * 6.283) * -1 - .25) * 1.6));
+  const ph = ((S.time + S.dayOffset + DAY * .32) % DAY) / DAY;
+  const nightLv = Math.max(0, Math.min(1, (Math.sin((ph - .25) * 6.283) * -1 - .25) * 1.6)); nightNow = nightLv;
   // Siedler in Kameranähe darstellen (max. 90)
   const c = R.camState(); const vis = P.filter(p => !p.hide).concat(foes.map(f => ({ ...f, carry: null, job: "foe", tint: 0xff7a7a, outfit: "foerster" }))).sort((a, b) => dist(a.x, a.z, c.x, c.z) - dist(b.x, b.z, c.x, c.z)).slice(0, 90);
   R.syncPeople(vis.map(p => ({ id: p.id, x: p.x, z: p.z, a: p.a, sp: p.sp, carry: p.carry, work: p.work, tool: toolOf(p), outfit: p.outfit, tint: p.tint })), dtR, now / 1000);
