@@ -79,7 +79,9 @@ export const SKINS = [
   { id: "gold",    name: "Goldener König",  cost: 50, hull: "#ffb300", hull2: "#a86b00", deck: "#fff3c4", cab: "#fffde7", stripe: "#6d4c41" },
   { id: "wiking",  name: "Wikinger-Drache", cost: -1, hull: "#6d4c41", hull2: "#3e2723", deck: "#a1887f", cab: "#d7ccc8", stripe: "#ffd54f", how: "Belohnung für das Wikingerschiff" },
   { id: "santa",   name: "Weihnachtsmann",  cost: -1, hull: "#d50000", hull2: "#7f0000", deck: "#ffffff", cab: "#fff8e1", stripe: "#ffd700", how: "Weihnachts-Event: 25 Geschenke finden" },
-  { id: "diamant", name: "Diamant",         cost: -1, hull: "#80deea", hull2: "#006064", deck: "#e0f7fa", cab: "#ffffff", stripe: "#e040fb", how: "Sammlung zu 100 % komplett" }
+  { id: "diamant", name: "Diamant",         cost: -1, hull: "#80deea", hull2: "#006064", deck: "#e0f7fa", cab: "#ffffff", stripe: "#e040fb", how: "Sammlung zu 100 % komplett" },
+  { id: "saison",  name: "Saison-Champion", cost: -1, hull: "#00acc1", hull2: "#004d57", deck: "#e0f7fa", cab: "#ffffff", stripe: "#b0bec5", how: "Saison-Pass Stufe 15" },
+  { id: "nordstern", name: "Nordstern",     cost: -1, hull: "#1a237e", hull2: "#000051", deck: "#c5cae9", cab: "#e8eaf6", stripe: "#ffd54f", how: "Saison-Pass Stufe 30" }
 ];
 
 // Welt

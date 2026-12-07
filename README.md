@@ -35,6 +35,8 @@ Wirtschaft: Frachtschiff-Export (Export-Kai), Schlepper-Flotte, Forschungslabor,
 Expedition (Prestige), Glücksrad, Erfolge, Schiffs-Sammlung, Wochen-Wettbewerb (Supabase-Tabelle `eb_woche`).
 Update 1: Kampagne mit Kapitän Jansen (15 Missionen, Sprachausgabe), Tutorial, Rettungseinsätze, Konvoi, Eisberg-Kalben, Haie & Orcas,
 Kamera-Modi (Doppeltipp), automatische Grafikanpassung, Akku-Sparmodus, Musik-Stimmungen je Zone.
+Update 2: Gebäude frei verschieben (Bau-Modus), Mitarbeiter-Figuren, Produktionsketten (Wasserwerk, Konserven, Schmuck, Museum),
+wachsende Hafenstadt mit Miete, monatlicher Saison-Pass (30 Stufen, Gold-Pass), Android-Benachrichtigungen.
 
 ## Technik
 

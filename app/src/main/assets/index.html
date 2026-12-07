@@ -60,6 +60,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #captain button{border:0;border-radius:12px;padding:10px 12px;font-weight:800;background:linear-gradient(#43a047,#1b5e20);color:#fff}
 .pulse{animation:pulsebtn .8s infinite alternate}
 @keyframes pulsebtn{to{transform:scale(1.12);box-shadow:0 0 0 4px #69f0ae,0 4px 14px #69f0ae}}
+#buildBar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 180px);display:none;align-items:center;gap:8px;background:rgba(4,22,40,.9);border:2px solid #69f0ae;border-radius:14px;padding:8px 10px;font-size:13px;font-weight:700;z-index:4}
+#buildBar span{flex:1}
+#buildBar button{border:0;border-radius:10px;padding:8px 14px;font-weight:800;background:linear-gradient(#43a047,#1b5e20);color:#fff}
 #dayIcon{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 98px);font-size:20px;pointer-events:none}
 input{user-select:text;-webkit-user-select:text;font-size:16px;padding:10px;border-radius:10px;border:1px solid #81d4fa;background:#0a243c;color:#fff;width:100%}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
@@ -106,6 +109,7 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
   <button id="btnMenu"><span>☰</span>Mehr</button>
   <button id="btnTest" style="display:none"><span>🧪</span>Test</button>
 </div>
+<div id="buildBar"><span>🏗️ Gebäude antippen, dann neuen Platz antippen</span><button id="buildDone">Fertig</button></div>
 <div id="sheet"><div id="panel"></div></div>
 <script type="module" src="main.js"></script>
 </body>

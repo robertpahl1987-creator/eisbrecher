@@ -60,6 +60,12 @@ export function resize(w, h) {
   const e = 440 * Math.max(.6, zoom * viewScale * .95), c = sun.shadow.camera;
   if (Math.abs(c.right - e) > 1) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
 }
+let layout = {}, focus = null, lhPos = [95, 2470]; const placed = [];
+export function setLayout(l) { layout = l || {}; }
+export const P = (id, x, z) => { const p = layout[id]; const r = p ? [p.x, p.z] : [x, z]; placed.push([r[0], r[1], 40]); return r; };
+export function setFocus(f) { focus = f; }
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -8);
+export function screenToGround(sx, sy) { ray.setFromCamera(new THREE.Vector2(sx / W * 2 - 1, -(sy / H) * 2 + 1), camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(plane, p) ? { x: p.x, z: p.z } : null; }
 export function setCamMode(m) { camMode = m; }
 export const camYaw = () => camYawV;
 export function setZoom(z) { if (Math.abs(z - zoom) < .001) return; zoom = z; resize(W, H); }
@@ -381,7 +387,7 @@ function makeDrone() {
 
 // ---------- Station ----------
 export function buildStation(bld, dockR) {
-  const key = JSON.stringify(bld) + dockR; if (key === lastBld) return; lastBld = key;
+  const key = JSON.stringify(bld) + dockR + JSON.stringify(layout); if (key === lastBld) return; lastBld = key; placed.length = 0;
   if (stationRoot) { stationRoot.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene.remove(stationRoot); }
   if (lhBeam) scene.remove(lhBeam);
   stationRoot = new THREE.Group(); scene.add(stationRoot); windowMats = windowMats.filter(m => m.userData.ship); dockLights.forEach(l => scene.remove(l)); dockLights = [];
@@ -410,7 +416,7 @@ export function buildStation(bld, dockR) {
   add(new THREE.BoxGeometry(30, 20, 2), std(0x37474f), 0, 10, -21, store);
   const sl = labelSprite("LAGER", "#e3f2fd", 13); sl.position.set(STORE.x, 52, STORE.y + 20); stationRoot.add(sl);
   // Fabriken
-  const factory = (x, z, col, label) => {
+  const factory = (x, z, col, label) => { placed.push([x, z, 70]);
     const f = new THREE.Group(); f.position.set(x, 8, z); stationRoot.add(f);
     const ct = corrugatedTex(), cm = ct.map.clone(), cn = ct.normal.clone(); cm.needsUpdate = cn.needsUpdate = true; cm.repeat.set(2, 1); cn.repeat.set(2, 1);
     add(new THREE.BoxGeometry(120, 34, 80), new THREE.MeshStandardMaterial({ color: col, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 17, 0, f);
@@ -425,8 +431,8 @@ export function buildStation(bld, dockR) {
     return f;
   };
   stationRoot.userData.chimneys = [factory(FACT.x, FACT.y + 10, 0xb71c1c, "FABRIK").userData.chimney];
-  if (bld.fabrik2) stationRoot.userData.chimneys.push(factory(935, 2525, 0x8e2424, "FABRIK 2").userData.chimney);
-  if (bld.fabrik3) stationRoot.userData.chimneys.push(factory(1095, 2540, 0x6d1b1b, "FABRIK 3").userData.chimney);
+  if (bld.fabrik2) stationRoot.userData.chimneys.push(factory(...P("fabrik2", 935, 2525), 0x8e2424, "FABRIK 2").userData.chimney);
+  if (bld.fabrik3) stationRoot.userData.chimneys.push(factory(...P("fabrik3", 1095, 2540), 0x6d1b1b, "FABRIK 3").userData.chimney);
   // Hafenkran
   if (bld.kran) {
     const k = new THREE.Group(); k.position.set(712, 8, 2440); stationRoot.add(k); const y = std(0xffb300, .4, .4);
@@ -438,36 +444,36 @@ export function buildStation(bld, dockR) {
   }
   // Großlager
   if (bld.lager) {
-    const g = new THREE.Group(); g.position.set(270, 8, 2525); stationRoot.add(g);
+    const [gx, gz] = P("lager", 270, 2525); const g = new THREE.Group(); g.position.set(gx, 8, gz); stationRoot.add(g);
     add(new THREE.BoxGeometry(130, 36, 80), std(0x1e88e5, .5, .2), 0, 18, 0, g);
     const roof = add(new THREE.CylinderGeometry(46, 46, 134, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0xcfd8dc, .4, .5), 0, 42, 0, g); roof.scale.set(1, .45, 1);
     for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(26, 24, 1), std(0x0d47a1), -40 + i * 40, 12, -40.5, g);
-    const l = labelSprite("GROSSLAGER", "#e3f2fd", 12); l.position.set(270, 80, 2525); stationRoot.add(l);
+    const l = labelSprite("GROSSLAGER", "#e3f2fd", 12); l.position.set(gx, 80, gz); stationRoot.add(l);
   }
   // Leuchtturm
   lhSpot = null; lhBeam = null;
   if (bld.leuchtturm) {
-    const g = new THREE.Group(); g.position.set(95, 8, 2470); stationRoot.add(g);
+    const [lx, lz] = P("leuchtturm", 95, 2470); lhPos = [lx, lz]; const g = new THREE.Group(); g.position.set(lx, 8, lz); stationRoot.add(g);
     for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(9 - i * .7, 9.6 - i * .7, 16, 20), std(i % 2 ? 0xffffff : 0xd32f2f, .5), 0, 8 + i * 16, 0, g);
     add(new THREE.CylinderGeometry(8, 8, 3, 20), std(0x263238, .4, .6), 0, 98, 0, g);
     add(new THREE.SphereGeometry(5, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff9c4, emissive: 0xfff59d, emissiveIntensity: 3 }), 0, 105, 0, g);
     add(new THREE.ConeGeometry(9, 8, 20), std(0xd32f2f, .5), 0, 114, 0, g);
     lhBeam = new THREE.Mesh(new THREE.ConeGeometry(70, 520, 24, 1, true).translate(0, -260, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff8d0, transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    lhBeam.position.set(95, 113, 2470); scene.add(lhBeam); stationRoot.userData.beam = lhBeam;
-    lhSpot = new THREE.SpotLight(0xfff2cc, 0, 1600, .2, .6, 1); lhSpot.position.set(95, 113, 2470); scene.add(lhSpot, lhSpot.target); dockLights.push(lhSpot);
+    lhBeam.position.set(lx, 113, lz); scene.add(lhBeam); stationRoot.userData.beam = lhBeam;
+    lhSpot = new THREE.SpotLight(0xfff2cc, 0, 1600, .2, .6, 1); lhSpot.position.set(lx, 113, lz); scene.add(lhSpot, lhSpot.target); dockLights.push(lhSpot);
   }
   // Handelshaus
   if (bld.handel) {
-    const g = new THREE.Group(); g.position.set(600, 8, 2575); stationRoot.add(g);
+    const [hx2, hz2] = P("handel", 600, 2575); const g = new THREE.Group(); g.position.set(hx2, 8, hz2); stationRoot.add(g);
     add(new THREE.BoxGeometry(70, 26, 40), std(0xfff8e1, .5), 0, 13, 0, g);
     for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(2.5, 2.5, 24, 10), std(0xffffff, .4), -28 + i * 14, 12, -21, g);
     add(new THREE.SphereGeometry(16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(0xffc107, .25, .9), 0, 26, 0, g);
-    const l = labelSprite("HANDELSHAUS", "#fff8e1", 12); l.position.set(600, 70, 2575); stationRoot.add(l);
+    const l = labelSprite("HANDELSHAUS", "#fff8e1", 12); l.position.set(hx2, 70, hz2); stationRoot.add(l);
   }
   // Tannen
   const trunkM = std(0x4e342e), leafM = std(0x1b5e20, .8), snowM = std(0xffffff, .9);
   const trees = [[60, 2600], [150, 2575], [210, 2610], [380, 2600], [820, 2610], [1180, 2590], [1150, 2470], [20, 2530], [470, 2600]];
-  for (const [x, z] of trees) { if (bld.leuchtturm && Math.hypot(x - 95, z - 2470) < 40) continue; add(new THREE.CylinderGeometry(2, 3, 10, 6), trunkM, x, 13, z); for (let k = 0; k < 3; k++) { add(new THREE.ConeGeometry(17 - k * 4, 18, 9), leafM, x, 24 + k * 10, z); add(new THREE.ConeGeometry(9 - k * 2.5, 8, 9), snowM, x, 30 + k * 10, z); } }
+  for (const [x, z] of trees) { if (placed.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 18)) continue; add(new THREE.CylinderGeometry(2, 3, 10, 6), trunkM, x, 13, z); for (let k = 0; k < 3; k++) { add(new THREE.ConeGeometry(17 - k * 4, 18, 9), leafM, x, 24 + k * 10, z); add(new THREE.ConeGeometry(9 - k * 2.5, 8, 9), snowM, x, 30 + k * 10, z); } }
   // Anlegezone
   dockRoot = new THREE.Group(); dockRoot.position.set(DOCK_POS.x, 0, DOCK_POS.y); stationRoot.add(dockRoot);
   const dash = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: .6 });
@@ -543,6 +549,7 @@ export function render(st) {
   const fwx = Math.sin(camYawV), fwz = -Math.cos(camYawV);
   const vw = VIEW_W * viewScale * Math.min(zoom, 1.6);
   let tx = camMode === "nah" ? sh.x + fwx * 70 * viewScale : THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = camMode === "nah" ? sh.y + fwz * 70 * viewScale : THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
+  if (focus) { tx = focus.x; tz = focus.z; }
   camT.x += (tx - camT.x) * Math.min(1, dt * 4); camT.z += (tz - camT.z) * Math.min(1, dt * 4);
   const shake = sh.shake > 0 ? (Math.random() - .5) * 3 : 0;
   const pitch = camMode === "nah" ? 30 * Math.PI / 180 : camMode === "oben" ? 84 * Math.PI / 180 : PITCH, cd = camMode === "nah" ? camDist * .62 : camDist;
@@ -559,7 +566,7 @@ export function render(st) {
   headLight.intensity = night > .35 ? (night - .35) * (shipParts.licht ? 22000 : 9000) : 0;
   dockLights.forEach(l => { l.intensity = l === lhSpot ? night * 120000 : night * 26000; });
   windowMats.forEach(m => m.emissiveIntensity = .05 + night * 1.6);
-  if (lhBeam) { const a = t * .7; lhBeam.rotation.set(0, a, 0); lhBeam.material.opacity = .02 + night * .14; if (lhSpot) lhSpot.target.position.set(95 + Math.sin(a) * -800, 0, 2470 + Math.cos(a) * -800); }
+  if (lhBeam) { const a = t * .7; lhBeam.rotation.set(0, a, 0); lhBeam.material.opacity = .02 + night * .14; if (lhSpot) lhSpot.target.position.set(lhPos[0] + Math.sin(a) * -800, 0, lhPos[1] + Math.cos(a) * -800); }
   // Schiff
   ship.position.set(sh.x, Math.sin(t * 1.6) * .7 - (turbo ? .5 : 0), sh.y);
   ship.rotation.set(Math.sin(t * 1.1) * .012 + (turbo ? -.03 : 0), -sh.a, Math.sin(t * 1.3) * .02 - sh.turn * .08);

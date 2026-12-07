@@ -68,32 +68,32 @@ function buildStationExtras(bld) {
     const l = R3.labelSprite("EXPORT-KAI", "#bbdefb", 12); l.position.set(990, 50, 2425); stationG.add(l);
   }
   if (bld.labor) {
-    const g = new THREE.Group(); g.position.set(930, 8, 2600); stationG.add(g);
+    const [lbx, lbz] = R3.P("labor", 930, 2600); const g = new THREE.Group(); g.position.set(lbx, 8, lbz); stationG.add(g);
     mesh(new THREE.BoxGeometry(70, 22, 34), std(0xeceff1, .4), 0, 11, 0, g);
     mesh(new THREE.SphereGeometry(16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(0xb0bec5, .2, .8), 18, 22, 0, g);
     mesh(new THREE.CylinderGeometry(.8, .8, 26, 6), std(0x90a4ae, .3, .7), -25, 35, 0, g);
     mesh(new THREE.SphereGeometry(3, 12, 8), new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 2 }), -25, 49, 0, g);
     for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(10, 7, 1), new THREE.MeshStandardMaterial({ color: 0x263238, emissive: 0x80deea, emissiveIntensity: .5 }), -24 + i * 13, 12, -17.2, g);
-    const l = R3.labelSprite("LABOR", "#e0f7fa", 12); l.position.set(930, 60, 2600); stationG.add(l);
+    const l = R3.labelSprite("LABOR", "#e0f7fa", 12); l.position.set(lbx, 60, lbz); stationG.add(l);
   }
   if (bld.forscher) {
-    const g = new THREE.Group(); g.position.set(175, 8, 2490); stationG.add(g);
+    const [fbx, fbz] = R3.P("forscher", 175, 2490); const g = new THREE.Group(); g.position.set(fbx, 8, fbz); stationG.add(g);
     for (const [x, z, r] of [[0, 0, 14], [24, 8, 10], [-20, 10, 9]]) mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(0xff7043, .5), x, 0, z, g);
     mesh(new THREE.CylinderGeometry(.6, .6, 30, 6), std(0x90a4ae), 0, 22, 0, g);
     const fl = mesh(new THREE.PlaneGeometry(10, 6), new THREE.MeshStandardMaterial({ color: 0x1565c0, side: THREE.DoubleSide }), 5, 34, 0, g);
     mesh(new THREE.ConeGeometry(4, 8, 12).rotateX(Math.PI / 2), std(0xeceff1, .3, .5), 14, 18, -8, g);
-    const l = R3.labelSprite("FORSCHER", "#ffe0b2", 12); l.position.set(175, 48, 2490); stationG.add(l);
+    const l = R3.labelSprite("FORSCHER", "#ffe0b2", 12); l.position.set(fbx, 48, fbz); stationG.add(l);
   }
   if (new Date().getMonth() === 11) {
     // Weihnachtsbaum mit Lichtern, Schneemann
-    const g = new THREE.Group(); g.position.set(530, 8, 2590); stationG.add(g);
+    const [tbx, tbz] = R3.P("baum", 530, 2590); const g = new THREE.Group(); g.position.set(tbx, 8, tbz); stationG.add(g);
     mesh(new THREE.CylinderGeometry(3, 4, 12, 8), std(0x4e342e), 0, 6, 0, g);
     for (let k = 0; k < 4; k++) mesh(new THREE.ConeGeometry(26 - k * 5.5, 22, 12), std(0x1b5e20, .8), 0, 18 + k * 13, 0, g);
     mesh(new THREE.OctahedronGeometry(5), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffc400, emissiveIntensity: 2 }), 0, 72, 0, g);
     const cols = [0xff1744, 0xffea00, 0x2979ff, 0x00e676, 0xff9100];
     for (let i = 0; i < 40; i++) { const h = 14 + Math.random() * 50, r = (26 - (h - 14) / 13 * 5.5) * .85, a = Math.random() * 6.28; const b = mesh(new THREE.SphereGeometry(1.4, 8, 6), new THREE.MeshStandardMaterial({ color: cols[i % 5], emissive: cols[i % 5], emissiveIntensity: 1.5 }), Math.cos(a) * r * (1 - (h - 14) / 70), h, Math.sin(a) * r * (1 - (h - 14) / 70), g); b.castShadow = false; b.userData.blink = i; }
     stationG.userData.tree = g;
-    const sm = new THREE.Group(); sm.position.set(680, 8, 2595); stationG.add(sm); const w = std(0xffffff, .9);
+    const [sbx, sbz] = R3.P("schneemann", 680, 2595); const sm = new THREE.Group(); sm.position.set(sbx, 8, sbz); stationG.add(sm); const w = std(0xffffff, .9);
     mesh(new THREE.SphereGeometry(10, 16, 12), w, 0, 9, 0, sm); mesh(new THREE.SphereGeometry(7, 16, 12), w, 0, 22, 0, sm); mesh(new THREE.SphereGeometry(5, 16, 12), w, 0, 32, 0, sm);
     mesh(new THREE.ConeGeometry(1.2, 6, 8).rotateX(-Math.PI / 2), std(0xff6d00), 0, 32, -7, sm);
     mesh(new THREE.CylinderGeometry(4, 4, 6, 14), std(0x212121), 0, 39, 0, sm); mesh(new THREE.CylinderGeometry(6, 6, .8, 14), std(0x212121), 0, 36.4, 0, sm);

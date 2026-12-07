@@ -1,7 +1,11 @@
 package de.baasner.eisbrecher;
 
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.pm.PackageManager;
 import android.app.ProgressDialog;
 import android.content.Intent;
 import android.graphics.Color;
@@ -73,6 +77,9 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
         checkUpdate(false);
+        // Erlaubnis für Benachrichtigungen (Android 13+) einmal beim Start erfragen
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
         // Sprachausgabe für Kapitän Jansen
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) { tts.setLanguage(Locale.GERMAN); tts.setPitch(0.85f); tts.setSpeechRate(1.05f); ttsOk = true; }
@@ -87,7 +94,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return versionName(); }
         @JavascriptInterface public String isTest() { return BuildConfig.IS_TEST ? "true" : "false"; }
         @JavascriptInterface public void speak(String text) { if (ttsOk) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kapitaen"); }
+        @JavascriptInterface public void notify(int id, int delaySec, String title, String text) { runOnUiThread(() -> schedule(id, delaySec, title, text)); }
+        @JavascriptInterface public void cancelAll() { runOnUiThread(MainActivity.this::cancelAllNotifications); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> MainActivity.this.checkUpdate(true)); }
+    }
+
+    // ---------- Benachrichtigungen ----------
+    private PendingIntent notifyIntent(int id, String title, String text) {
+        Intent i = new Intent(this, NotifyReceiver.class);
+        i.putExtra("id", id); i.putExtra("title", title); i.putExtra("text", text);
+        return PendingIntent.getBroadcast(this, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private void schedule(int id, int delaySec, String title, String text) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+            return;
+        }
+        NotifyReceiver.ensureChannel(this);
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        am.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delaySec * 1000L, notifyIntent(id, title, text));
+    }
+
+    private void cancelAllNotifications() {
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        for (int id = 1; id <= 9; id++) am.cancel(notifyIntent(id, "", ""));
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancelAll();
     }
 
     private int versionCode() {
