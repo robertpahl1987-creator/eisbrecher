@@ -19,6 +19,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Grafik-Datenpaket veröffentlichen (nur wenn es sich geändert hat)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(cd pak && find . -type f | sort | xargs sha256sum | sha256sum | cut -c1-12)
+          echo "$V" > app/src/main/assets/pakver.txt
+          echo "Paket-Version $V"
+          gh release view daten >/dev/null 2>&1 || gh release create daten --prerelease --title "Waldbaron Grafik-Datenpaket" --notes "Wird von der App beim ersten Start automatisch geladen. Nicht manuell installieren."
+          if ! gh release view daten --json assets -q '.assets[].name' | grep -qx "waldbaron-pak-$V.zip"; then
+            (cd pak && zip -q -0 -r "../waldbaron-pak-$V.zip" .)
+            ls -la waldbaron-pak-$V.zip
+            gh release upload daten "waldbaron-pak-$V.zip"
+          fi
       - name: Test-App und Spiel bauen
         run: |
           set -o pipefail
@@ -46,6 +59,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Waldbaron v1.0.${{ github.run_number }}
           body: |
+            🌲 Beim ersten Start lädt die App einmalig das Grafik-Datenpaket (Release „daten“).
             📱 **Eisbrecher-Test.apk** – Waldbaron Test-App für Robert (mit Test-Menü, lila Symbol)
             🎮 **Eisbrecher.apk** – Waldbaron, das Spiel für alle anderen (Dateiname bleibt wegen Auto-Update)
           files: |

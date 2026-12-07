@@ -2,13 +2,14 @@
 // Lädt PBR-Texturen (Boden, Rinde, Holz, Metall), Laub-Atlanten, glTF-Modelle (Forstarbeiter, Tiere,
 // Requisiten) und HDR-Himmel aus pak/. Fehlt etwas, nutzt die Grafik die eingebauten Ersatz-Texturen.
 import * as THREE from "./three.module.js";
-import { GLTFLoader } from "./pak/lib/GLTFLoader.js";
-import { HDRLoader } from "./pak/lib/HDRLoader.js";
+import { GLTFLoader } from "./lib/GLTFLoader.js";
+import { HDRLoader } from "./lib/HDRLoader.js";
 
 export const PAK = { ok: false, tex: {}, fol: {}, props: {}, char: {}, hdri: {}, outfits: {} };
-const B = "./pak/";
+let B = "./pak/";
+export function pakBase(b) { B = b; }
 
-export async function loadPak(onProgress = () => {}) {
+export async function loadPak(onProgress = () => {}, opt = {}) {
   let man;
   try { man = await (await fetch(B + "manifest.json")).json(); } catch (e) { console.warn("Kein Grafikpaket", e); return PAK; }
   const mgr = new THREE.LoadingManager(); let done = 0, total = 1;
@@ -17,7 +18,9 @@ export async function loadPak(onProgress = () => {}) {
   const tex = (url, srgb) => new Promise(res => tl.load(url, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null)));
   const glb = url => new Promise(res => gl.load(url, g => res(g), undefined, e => { console.warn(url, e); res(null); }));
   const jobs = [];
-  for (const n in man.tex) jobs.push(Promise.all([tex(`${B}tex/${n}_d.jpg`, true), tex(`${B}tex/${n}_n.jpg`), tex(`${B}tex/${n}_a.jpg`)]).then(([d, nn, a]) => { if (d) PAK.tex[n] = { map: d, normal: nn, arm: a }; }));
+  const hi = n => opt.ultra && man.tex2k && man.tex2k[n] ? "tex2k" : "tex";
+  PAK.ultra = !!opt.ultra;
+  for (const n in man.tex) jobs.push(Promise.all([tex(`${B}${hi(n)}/${n}_d.jpg`, true), tex(`${B}${hi(n)}/${n}_n.jpg`), tex(`${B}tex/${n}_a.jpg`)]).then(([d, nn, a]) => { if (d) PAK.tex[n] = { map: d, normal: nn, arm: a }; }));
   for (const n of man.fol) jobs.push(tex(`${B}fol/${n}.webp`, true).then(t => { if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; PAK.fol[n] = t; } }));
   for (const n in man.props) jobs.push(glb(`${B}props/${n}.glb`).then(g => { if (g) PAK.props[n] = g.scene; }));
   for (const n of ["soldier", "fox", "stork", "parrot"]) jobs.push(glb(`${B}char/${n}.glb`).then(g => { if (g) PAK.char[n] = g; }));

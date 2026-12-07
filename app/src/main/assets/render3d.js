@@ -4,6 +4,7 @@ import * as THREE from "./three.module.js";
 import { ZONES, ITEMS, VEHICLES, BUILD, WW, FOREST_Y, WH, DROP, MILL, PILE, STACK, CASH } from "./data.js";
 import { PAK, loadPak, pbr } from "./pak.js";
 import { foliageShader, realTree, groundMats, edgeAlpha, envFor, makeWorker, addSilhouette, setWorkerOutfit, animWorker, axeModel, makeFox, animFox, makeBirds, stepBirds, scatterForest, baseProps } from "./real3d.js";
+import { BLD_REAL, realMill, M as RM } from "./bldreal.js";
 import { grassTex, dirtTex, barkTex, leafTex, plaidTex, ringsTex, woodTex, corrugatedTex, rockTex, snowTex, hullTex, cashTex } from "./textures.js";
 
 const C = c => new THREE.Color(c);
@@ -193,10 +194,13 @@ function buildBase() {
   // Sägewerk
   const [wm] = wt(.03, .02), wood = new THREE.MeshStandardMaterial({ color: 0xc8a27a, map: wm, roughness: .85 });
   const mill = new THREE.Group(); mill.position.set(MILL.x, 0, MILL.y); baseRoot.add(mill);
+  if (PAK.ok) { realMill(mill); wood.map = null; wood.copy(RM("rough_wood", 0x9a7050)); }
+  else {
   mesh(new THREE.BoxGeometry(120, 3, 70), std(0x8d6e63, .9), 0, 1.5, 0, mill);
   for (const [x, z] of [[-55, -30], [55, -30], [-55, 30], [55, 30], [0, 30], [0, -30]]) mesh(new THREE.BoxGeometry(5, 42, 5), wood, x, 22, z, mill);
   const [rm, rn] = wt(.05, .05); const roof = mesh(new THREE.CylinderGeometry(42, 42, 130, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb07a52, map: rm, normalMap: rn, roughness: .8 }), 0, 46, 0, mill); roof.scale.set(1, .35, 1);
   mesh(new THREE.BoxGeometry(100, 6, 10), std(0x455a64, .5, .5), -10, 8, -5, mill);
+  }
   millSaw = mesh(new THREE.CylinderGeometry(11, 11, 1, 32).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: .2, metalness: .9 }), 30, 16, -5, mill);
   mesh(new THREE.BoxGeometry(14, 12, 14), std(0xffb300, .5, .3), 30, 7, 6, mill);
   const ml = labelSprite("SÄGEWERK", "#fff3e0", 12); ml.position.set(MILL.x, 72, MILL.y); baseRoot.add(ml);
@@ -222,9 +226,9 @@ export function buildBuildings(bld) {
   const key = JSON.stringify(bld); if (key === lastBld) return; lastBld = key;
   labels.forEach(l => baseRoot.remove(l)); labels = [];
   baseRoot.children.filter(o => o.userData.bld).forEach(o => baseRoot.remove(o));
-  for (const k in BUILD) if (bld[k]) { const b = BUILD[k], g = new THREE.Group(); g.position.set(b.x, 0, b.y); g.userData.bld = k; baseRoot.add(g); BLD_FN[k](g); const l = labelSprite(b.name.toUpperCase(), "#fff8e1", 10); l.position.set(b.x, 60, b.y); l.userData.bld = k; baseRoot.add(l); }
+  for (const k in BUILD) if (bld[k]) { const b = BUILD[k], g = new THREE.Group(); g.position.set(b.x, 0, b.y); g.userData.bld = k; baseRoot.add(g); (PAK.ok && BLD_REAL[k] ? BLD_REAL[k] : BLD_FN[k])(g); const l = labelSprite(b.name.toUpperCase(), "#fff8e1", 10); l.position.set(b.x, 60, b.y); l.userData.bld = k; baseRoot.add(l); }
   // Straße für die Lkws
-  if (bld.rampe) { const [dm, dn] = tc(dirtTex(), 8, 1); const r = mesh(new THREE.PlaneGeometry(600, 34).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, color: 0x9e9e9e, roughness: .95 }), 1380, .4, 1760, baseRoot, false); r.userData.bld = "road"; }
+  if (bld.rampe) { const [dm, dn] = tc(dirtTex(), 8, 1); const r = mesh(new THREE.PlaneGeometry(600, 34).rotateX(-Math.PI / 2), (gm2 && gm2.road) || new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, color: 0x9e9e9e, roughness: .95 }), 1380, .4, 1760, baseRoot, false); r.userData.bld = "road"; }
 }
 
 // ---------- Figur ----------

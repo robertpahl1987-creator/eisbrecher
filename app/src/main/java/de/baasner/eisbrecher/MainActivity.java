@@ -65,7 +65,10 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         // Spiel über eine https-Adresse laden, damit 3D-Module (Three.js) funktionieren
+        // Grafik-Datenpaket liegt nach dem einmaligen Download im App-Speicher (files/pak)
+        File pakDir = new File(getFilesDir(), "pak"); pakDir.mkdirs();
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/pak/", new WebViewAssetLoader.InternalStoragePathHandler(this, pakDir))
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -97,6 +100,68 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void notify(int id, int delaySec, String title, String text) { runOnUiThread(() -> schedule(id, delaySec, title, text)); }
         @JavascriptInterface public void cancelAll() { runOnUiThread(MainActivity.this::cancelAllNotifications); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> MainActivity.this.checkUpdate(true)); }
+        @JavascriptInterface public String pakVersion() { return pakVer(); }
+        @JavascriptInterface public void pakDownload(String url, String ver) { MainActivity.this.pakDownload(url, ver); }
+        @JavascriptInterface public String freeMB() { return String.valueOf(getFilesDir().getUsableSpace() / 1048576L); }
+    }
+
+    // ---------- Grafik-Datenpaket (einmaliger Download, danach offline) ----------
+    private volatile boolean pakBusy = false;
+    private String pakVer() {
+        try { File f = new File(new File(getFilesDir(), "pak"), ".ver"); if (!f.exists()) return ""; return read(new java.io.FileInputStream(f)).trim(); }
+        catch (Exception e) { return ""; }
+    }
+    private long lastJs = 0;
+    private void js(final String code, boolean force) {
+        long now = System.currentTimeMillis(); if (!force && now - lastJs < 200) return; lastJs = now;
+        runOnUiThread(() -> web.evaluateJavascript(code, null));
+    }
+    private static void rmrf(File f) { if (f.isDirectory()) { File[] l = f.listFiles(); if (l != null) for (File c : l) rmrf(c); } f.delete(); }
+    private void pakDownload(final String url, final String ver) {
+        if (pakBusy) return; pakBusy = true;
+        new Thread(() -> {
+            File zip = new File(getCacheDir(), "pak-" + ver + ".zip");
+            try {
+                // alte, halbe Downloads anderer Versionen aufräumen
+                File[] old = getCacheDir().listFiles(); if (old != null) for (File o : old) if (o.getName().startsWith("pak-") && !o.equals(zip)) o.delete();
+                long have = zip.exists() ? zip.length() : 0, total = -1;
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setInstanceFollowRedirects(true); c.setConnectTimeout(20000); c.setReadTimeout(60000);
+                if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+                int code = c.getResponseCode();
+                if (code == 416) { have = zip.length(); total = have; }
+                else {
+                    if (code != 200 && code != 206) throw new IOException("HTTP " + code);
+                    boolean append = code == 206; if (!append) have = 0;
+                    long len = c.getContentLengthLong(); total = len > 0 ? len + have : -1;
+                    InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(zip, append);
+                    byte[] buf = new byte[65536]; int n; long done = have;
+                    while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); done += n; if (total > 0) js("window.onPak&&onPak(" + (done * 0.9 / total) + ",'laden'," + done + "," + total + ")", false); }
+                    out.close(); in.close();
+                }
+                // entpacken
+                File neu = new File(getFilesDir(), "pak_neu"); rmrf(neu); neu.mkdirs();
+                String base = neu.getCanonicalPath() + File.separator;
+                java.util.zip.ZipFile zf = new java.util.zip.ZipFile(zip); int cnt = zf.size(), k = 0;
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
+                while (en.hasMoreElements()) {
+                    java.util.zip.ZipEntry e = en.nextElement(); File t = new File(neu, e.getName());
+                    if (!t.getCanonicalPath().startsWith(base)) continue; // Schutz vor falschen Pfaden
+                    if (e.isDirectory()) { t.mkdirs(); continue; }
+                    t.getParentFile().mkdirs(); InputStream in = zf.getInputStream(e); OutputStream out = new FileOutputStream(t);
+                    byte[] buf = new byte[65536]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); out.close(); in.close();
+                    k++; js("window.onPak&&onPak(" + (0.9 + 0.1 * k / cnt) + ",'entpacken',0,0)", false);
+                }
+                zf.close();
+                File pak = new File(getFilesDir(), "pak"); rmrf(pak);
+                if (!neu.renameTo(pak)) throw new IOException("Umbenennen fehlgeschlagen");
+                FileOutputStream vo = new FileOutputStream(new File(pak, ".ver")); vo.write(ver.getBytes("UTF-8")); vo.close();
+                zip.delete();
+                js("window.onPak&&onPak(1,'fertig',0,0)", true);
+            } catch (Exception e) {
+                js("window.onPak&&onPak(-1,'fehler',0,0)", true);
+            } finally { pakBusy = false; }
+        }).start();
     }
 
     // ---------- Benachrichtigungen ----------

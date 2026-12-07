@@ -2,8 +2,8 @@
 // Bäume aus echten Rinden- und Blatt-Scans, Forstarbeiter mit Skelett-Animation, Fuchs, Störche,
 // Farne, Sträucher, Felsen und Requisiten auf dem Holzplatz.
 import * as THREE from "./three.module.js";
-import { mergeGeometries } from "./pak/lib/BufferGeometryUtils.js";
-import { clone as skClone } from "./pak/lib/SkeletonUtils.js";
+import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
+import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { PAK, pbr } from "./pak.js";
 import { WW, FOREST_Y, WH } from "./data.js";
 
@@ -101,7 +101,7 @@ export function groundMats(style) {
     outer: pbr(style === "fichte" ? "snow_02" : "leafy_grass", 5000 / tile),
     forest: pbr(GROUND[style], (WW + 200) / tile, (FOREST_Y + 100) / tile, { transparent: true, depthWrite: false }),
     path: pbr(style === "fichte" ? "snow_02" : "dirt_floor", 1, FOREST_Y / 46),
-    base: pbr("dirt_floor", 1300 / 34, 420 / 34, { color: 0xc8b8a8 }),
+    base: pbr("forest_ground_04", 1300 / 40, 420 / 40, { color: 0xb8a890 }),
     road: pbr("gravel_road", 600 / 40, 1)
   };
 }

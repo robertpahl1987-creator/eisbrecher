@@ -8,7 +8,7 @@ from scipy import ndimage
 
 RAW, ALPHA, ST1, OUT = sys.argv[1:5]
 os.makedirs(OUT, exist_ok=True)
-for d in ("tex", "fol", "props", "char", "hdri", "lib"): os.makedirs(f"{OUT}/{d}", exist_ok=True)
+for d in ("tex", "fol", "props", "char", "hdri"): os.makedirs(f"{OUT}/{d}", exist_ok=True)
 manifest = {"tex": {}, "props": {}, "hdri": [], "fol": []}
 
 def jpg(im, path, size, q=82):
@@ -186,8 +186,8 @@ for f in os.listdir(f"{RAW}/hdri"):
     if f.endswith(".hdr"): shutil.copy(f"{RAW}/hdri/{f}", f"{OUT}/hdri/{f}"); manifest["hdri"].append(f[:-4])
 for f in ("GLTFLoader.js", "SkeletonUtils.js", "BufferGeometryUtils.js", "HDRLoader.js"):
     s = open(f"{ST1}/js/{f}").read()
-    s = re.sub(r"from ['\"]three['\"]", "from '../../three.module.js'", s)
+    s = re.sub(r"from ['\"]three['\"]", "from '../three.module.js'", s)
     s = s.replace("'../utils/BufferGeometryUtils.js'", "'./BufferGeometryUtils.js'").replace("'../utils/SkeletonUtils.js'", "'./SkeletonUtils.js'")
-    open(f"{OUT}/lib/{f}", "w").write(s)
+    os.makedirs("app/src/main/assets/lib", exist_ok=True); open(f"app/src/main/assets/lib/{f}", "w").write(s)  # Code gehört in die App, nicht ins Paket
 json.dump(manifest, open(f"{OUT}/manifest.json", "w"), indent=1)
 print("fertig")

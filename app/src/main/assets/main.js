@@ -17,7 +17,7 @@ const mul = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Mat
 function freshSave() {
   return { money: 0, stars: 0, zone: 0, unlocked: ZONES.map((z, i) => i === 0), lv: { kraft: 0, ruck: 0, schuhe: 0, keil: 0, saege: 0, wert: 0, arbeiter: 0 },
     tool: 0, tools: [0], veh: "fuss", vehs: ["fuss"], bld: {}, cargo: [], pile: [], outfit: "klassik", outfits: ["klassik"], total: 0, felled: 0, delivered: 0, fires: 0, beetles: 0, bears: 0, trucks: 0, planted: 0,
-    saved: Date.now(), sound: true, music: true, voice: true, vib: true, gfx: "ultra", zoom: 1, cam: "standard", eco: false, autoGfx: false, helpSeen: false,
+    saved: Date.now(), sound: true, music: true, voice: true, vib: true, gfx: "ultra", tex: (navigator.deviceMemory || 4) >= 6 ? "2k" : "1k", zoom: 1, cam: "standard", eco: false, autoGfx: false, helpSeen: false,
     daily: null, mission: 0, tut: 0, lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
 }
 let S = freshSave();
@@ -413,7 +413,7 @@ function showSettings() {
   sheet(head("⚙️ Einstellungen", 1) +
     card("🎵", "Musik", "", b("music", S.music ? "An" : "Aus")) + card("🔊", "Geräusche", "Axt, Säge, Vögel, Motoren", b("sound", S.sound ? "An" : "Aus")) +
     card("🧔", "Förster spricht", "Sprachausgabe bei Missionen und Ereignissen", b("voice", S.voice ? "An" : "Aus")) + card("📳", "Vibration", "", b("vib", S.vib ? "An" : "Aus")) +
-    card("🎥", "Kamera", "Tipp: Doppelt tippen wechselt die Kamera.", b("cam", CAMN[S.cam])) + card("🖥️", "Grafik", "Ultra = volle Auflösung. Bei Ruckeln: Hoch oder Mittel.", b("gfx", q[S.gfx])) +
+    card("🎥", "Kamera", "Tipp: Doppelt tippen wechselt die Kamera.", b("cam", CAMN[S.cam])) + card("🖥️", "Grafik", "Ultra = volle Auflösung. Bei Ruckeln: Hoch oder Mittel.", b("gfx", q[S.gfx])) + card("🧱", "Texturen", "Ultra 2K = gestochen scharfe Oberflächen (braucht mehr Speicher). Wirkt nach Neustart.", b("tex", S.tex === "1k" ? "Standard 1K" : "Ultra 2K")) +
     card("🔋", "Akku-Sparmodus", "30 Bilder/s und Grafik „Mittel“", b("eco", S.eco ? "An" : "Aus")) + card("🔄", "Nach Update suchen", "Version " + ver + (IS_TEST ? " (Test)" : ""), b("update", "Prüfen")) +
     card("📊", "Statistik", `Verdient: ${fmt(S.total)} 💰<br>Bäume gefällt: ${fmt(S.felled)} · Stämme geliefert: ${fmt(S.delivered)}<br>Brände gelöscht: ${S.fires} · Bären verjagt: ${S.bears} · Lkws: ${S.trucks}`) +
     card("🗑️", "Spielstand löschen", "", `<button class="buy red" data-act="reset">Löschen</button>`), "settings");
@@ -470,6 +470,7 @@ $("panel").addEventListener("click", e => {
   if (act === "voice") { S.voice = !S.voice; setOpts({ voice: S.voice }); save(); return showSettings(); }
   if (act === "vib") { S.vib = !S.vib; save(); return showSettings(); }
   if (act === "cam") { cycleCam(); return showSettings(); }
+  if (act === "tex") { S.tex = S.tex === "1k" ? "2k" : "1k"; save(); toast("🧱 Texturen: " + (S.tex === "1k" ? "Standard 1K" : "Ultra 2K") + " – wirkt nach dem nächsten Start.", 3); return showSettings(); }
   if (act === "gfx") { S.gfx = { ultra: "hoch", hoch: "mittel", mittel: "ultra" }[S.gfx] || "ultra"; R3.setQuality(S.gfx); save(); return showSettings(); }
   if (act === "eco") { S.eco = !S.eco; if (S.eco) { S.gfx = "mittel"; R3.setQuality("mittel"); } save(); return showSettings(); }
   if (act === "update") { if (AND && AND.checkUpdate) AND.checkUpdate(); else toast("Updates gibt es nur in der App."); return; }
@@ -527,7 +528,32 @@ window.addEventListener("resize", resize);
 window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } if ($("captain").classList.contains("on")) { $("captain").classList.remove("on"); return true; } return false; };
 
 // ================== Start & Hauptschleife ==================
-{ const lb = $("loadBar"), lt = $("loadTxt"); await R3.loadPak(f => { if (lb) lb.style.width = Math.round(f * 100) + "%"; if (lt) lt.textContent = "Grafik-Paket wird geladen … " + Math.round(f * 100) + " %"; }); const ls = $("loading"); if (ls) ls.remove(); }
+// ---------- Grafik-Datenpaket: einmal herunterladen, danach offline ----------
+const PAK_URL = v => "https://github.com/robertpahl1987-creator/eisbrecher/releases/download/daten/waldbaron-pak-" + v + ".zip";
+async function ensurePak(lb, lt) {
+  const A = window.Android; if (!A || !A.pakVersion) return true;            // Browser-Test: Paket liegt neben dem Spiel
+  let need = ""; try { need = (await (await fetch("pakver.txt")).text()).trim(); } catch (e) {}
+  const have = A.pakVersion(); if (!need || have === need) return !!have || !need;
+  const box = $("loadAct"), mb = n => Math.round(n / 1048576);
+  return new Promise(res => {
+    const ask = (msg, retry) => {
+      lt.innerHTML = msg; box.innerHTML = `<button class="lbtn" id="pakGo">${retry ? "🔁 Nochmal versuchen" : "⬇️ Jetzt laden"}</button>` + (have ? `<button class="lbtn alt" id="pakOld">Mit altem Paket spielen</button>` : `<button class="lbtn alt" id="pakSkip">Ohne Paket (einfache Grafik)</button>`);
+      $("pakGo").onclick = () => { box.innerHTML = ""; lt.textContent = "Verbinde …"; A.pakDownload(PAK_URL(need), need); };
+      const o = $("pakOld") || $("pakSkip"); o.onclick = () => { box.innerHTML = ""; res(!!have); };
+    };
+    window.onPak = (p, st, done, total) => {
+      if (st === "fehler") return ask("❌ Download unterbrochen. Er wird beim nächsten Versuch an derselben Stelle fortgesetzt.", true);
+      lb.style.width = Math.round(Math.max(0, p) * 100) + "%";
+      lt.textContent = st === "laden" ? `Grafik-Paket wird geladen … ${mb(done)} / ${mb(total)} MB` : st === "entpacken" ? "Grafik-Paket wird entpackt …" : "Fertig!";
+      if (st === "fertig") res(true);
+    };
+    const free = +(A.freeMB ? A.freeMB() : 9999);
+    ask((have ? "🌲 Neues Grafik-Paket verfügbar!" : "🌲 Einmalig das Grafik-Paket laden") + "<br><small>ca. 160 MB · WLAN empfohlen · danach offline spielbar" + (free < 500 ? "<br>⚠️ Nur noch " + free + " MB frei" : "") + "</small>");
+  });
+}
+{ const lb = $("loadBar"), lt = $("loadTxt"); const ok = await ensurePak(lb, lt);
+  if (ok) await R3.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k" });
+  const ls = $("loading"); if (ls) ls.remove(); }
 R3.init($("gl"), S.gfx); resize(); R3.setZoom(S.zoom || 1); R3.setCamMode(S.cam || "standard");
 R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld);
 buildZone(); checkDaily(); offline();
@@ -538,7 +564,7 @@ function loop(now) {
   let dt = (now - last) / 1000; last = now; if (dt > .1) dt = .1;
   // automatische Grafikanpassung in den ersten Sekunden
   autoT += dt; if (!S.autoGfx && autoT > 6 && autoT < 16) fpsList.push(1 / Math.max(dt, .001));
-  if (!S.autoGfx && autoT >= 16 && fpsList.length > 20) { S.autoGfx = true; const avg = fpsList.reduce((a, b) => a + b, 0) / fpsList.length; if (avg < 28 && S.gfx !== "mittel") { S.gfx = "mittel"; R3.setQuality("mittel"); toast("🖥️ Grafik automatisch auf „Mittel“ gestellt.", 3); } else if (avg < 40 && S.gfx === "ultra") { S.gfx = "hoch"; R3.setQuality("hoch"); toast("🖥️ Grafik automatisch auf „Hoch“ gestellt.", 3); } save(); }
+  if (!S.autoGfx && autoT >= 16 && fpsList.length > 20) { S.autoGfx = true; const avg = fpsList.reduce((a, b) => a + b, 0) / fpsList.length; if (avg < 28 && S.gfx !== "mittel") { S.gfx = "mittel"; S.tex = "1k"; R3.setQuality("mittel"); toast("🖥️ Grafik automatisch auf „Mittel“ gestellt.", 3); } else if (avg < 40 && S.gfx === "ultra") { S.gfx = "hoch"; R3.setQuality("hoch"); toast("🖥️ Grafik automatisch auf „Hoch“ gestellt.", 3); } save(); }
   step(dt);
   const night = nightLevel();
   R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld);
