@@ -1,0 +1,25 @@
+name: Grafik-Pakete laden
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Download-Skript (Pfad im Repo)"
+        default: "tools/fetch_assets.sh"
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pakete laden
+        run: |
+          mkdir -p out
+          bash "${{ github.event.inputs.script }}" out 2>&1 | tee out/fetch.log || true
+          du -ah out | sort -h | tail -60
+      - name: In Zweig "assets" ablegen
+        run: |
+          cd out && git init -q && git checkout -q -b assets
+          git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "Pakete ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" assets
