@@ -14,6 +14,11 @@ const cam = { x: 660, z: 700, dist: 520, yaw: 0, pitch: 1.0, tx: 660, tz: 700, t
 const QUAL = { ultra: { pr: 2, sh: 2048 }, hoch: { pr: 1.5, sh: 2048 }, mittel: { pr: 1, sh: 1024 } };
 const tmpV = new THREE.Vector3(), tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpE = new THREE.Euler(), tmpC = new THREE.Color();
 export const heightAt = (x, z) => H_ ? H_(x, z) : 0;
+export const getScene = () => scene;
+// Jahreszeit: 0 Frühling, 1 Sommer, 2 Herbst, 3 Winter
+let season = 1, terrMat = null;
+const CROWN = [[[.28, .45, .62], [.92, .55, .78]], [[.3, .25, .9], [.25, .25, .92]], [[.09, .75, .72], [.12, .8, .7]], [[.55, .05, .95], [.1, .15, .75]]];
+export function setSeason(s) { season = s; drawTrees(); if (terrMat) terrMat.color.set([0xc4d08c, 0xb7c690, 0xc9b98a, 0xf2f4f6][s]); const w = scene.userData.water; if (w) { w.material.color.set(s === 3 ? 0xdfe9ef : 0x1f4650); w.material.roughness = s === 3 ? .35 : .05; w.material.opacity = s === 3 ? .98 : .92; } }
 
 export function init(canvas, q) {
   quality = QUAL[q] ? q : "ultra";
@@ -68,7 +73,7 @@ export function buildTerrain(m) {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float rock; varying float vRock; varying vec2 vRUv;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvRock = rock; vRUv = uv * " + (S / 50).toFixed(1) + ";");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D rockMap; varying float vRock; varying vec2 vRUv;").replace("#include <map_fragment>", "#include <map_fragment>\nvec4 rc = texture2D(rockMap, vRUv); diffuseColor.rgb = mix(diffuseColor.rgb, rc.rgb * vec3(1.05,1.0,.95), smoothstep(.0,.7,vRock));"); };
     mat.customProgramCacheKey = () => "gelaende"; }
-  terrain = new THREE.Mesh(geo, mat); terrain.receiveShadow = true; scene.add(terrain);
+  terrain = new THREE.Mesh(geo, mat); terrMat = mat; terrain.receiveShadow = true; scene.add(terrain);
   // Wasser
   const wn = waterNormal(); wn.repeat.set(10, 10);
   const wm = new THREE.MeshPhysicalMaterial({ color: 0x1f4650, roughness: .05, metalness: .1, clearcoat: 1, clearcoatRoughness: .04, normalMap: wn, normalScale: new THREE.Vector2(.3, .3), transparent: true, opacity: .92, envMapIntensity: 1 });
@@ -104,7 +109,7 @@ export function drawTrees() {
   const cnt = [0, 0];
   for (const t of treeList) { if (!t.alive && t.alive !== undefined) continue; const k = t.k || 0, K = treeKinds[k]; if (!K || cnt[k] >= MAXT) continue;
     const s = (t.sc || 1) * (.15 + .85 * Math.min(1, t.g)); tmpM.compose(tmpV.set(t.x, heightAt(t.x, t.z) - .5, t.z), tmpQ.setFromAxisAngle(UP, t.rot || 0), tmpS.set(s, s, s));
-    K.tr.setMatrixAt(cnt[k], tmpM); K.cr.setMatrixAt(cnt[k], tmpM); K.cr.setColorAt(cnt[k], tmpC.setHSL(k ? .25 : .3, .25, .92 - (t.rot % 1) * .12)); cnt[k]++; }
+    K.tr.setMatrixAt(cnt[k], tmpM); K.cr.setMatrixAt(cnt[k], tmpM); { const c = CROWN[season][k], v = (t.rot % 1) * .1; K.cr.setColorAt(cnt[k], tmpC.setHSL(c[0] + v * .3, c[1], c[2] - v)); } cnt[k]++; }
   treeKinds.forEach((K, k) => { K.tr.count = K.cr.count = cnt[k]; K.tr.instanceMatrix.needsUpdate = K.cr.instanceMatrix.needsUpdate = true; if (K.cr.instanceColor) K.cr.instanceColor.needsUpdate = true; });
 }
 const UP = new THREE.Vector3(0, 1, 0);
@@ -224,15 +229,23 @@ export function syncPeople(list, dt, t) {
     seen.add(p.id); const m = e.m; m.visible = !p.hide;
     m.position.set(p.x, heightAt(p.x, p.z), p.z); m.rotation.y = p.a;
     if (e.good !== (p.carry || null)) { e.back.clear(); if (p.carry) e.back.add(carryMesh(p.carry)); e.good = p.carry || null; }
-    if (p.tool && !e.tool && m.userData.holder) { const ax = axeModel(); if (ax) { const h = new THREE.Group(); h.rotation.set(0, 0, -Math.PI / 2); h.add(ax); m.userData.holder.add(h); } e.tool = true; }
+    if ((p.tool || null) !== e.tool && m.userData.holder) { m.userData.holder.clear(); if (p.tool) { const h = new THREE.Group(); h.rotation.set(0, 0, -Math.PI / 2); h.add(toolModel(p.tool)); m.userData.holder.add(h); } e.tool = p.tool || null; }
     if (m.visible) animWorker(m, dt, t + p.id * .37, p.sp, !!p.work, false, false);
   }
   for (const [id, e] of people) if (!seen.has(id)) { scene.remove(e.m); people.delete(id); }
 }
 
+function toolModel(k) {
+  if (k === "axe") { const a = axeModel(); if (a) return a; }
+  const g = new THREE.Group(), wd = M("rough_wood", 0x8a6040), st = steel(0x8a9094);
+  if (k === "rod") { add(g, new THREE.CylinderGeometry(.15, .3, 26, 5).translate(0, 13, 0), wd); const l = add(g, new THREE.CylinderGeometry(.03, .03, 16, 3).translate(0, -8, 0), new THREE.MeshBasicMaterial({ color: 0xeeeeee })); l.position.y = 26; }
+  else if (k === "saw") { add(g, new THREE.BoxGeometry(.6, 3, 1).translate(0, 1.5, 0), wd); add(g, new THREE.BoxGeometry(.2, 2.6, 9).translate(0, 2, 5), st); }
+  else { add(g, new THREE.CylinderGeometry(.3, .3, 8, 6).translate(0, 4, 0), wd); add(g, new THREE.BoxGeometry(k === "pick" ? 7 : 3, 1.6, 1.6).translate(0, 8, 0), st); }
+  return g;
+}
 // ---------- Darstellung pro Bild ----------
 export function render(st) {
-  const { t, dt, night, rain } = st;
+  const { t, dt, night, rain, flash = 0 } = st;
   cam.x += (cam.tx - cam.x) * Math.min(1, dt * 8); cam.z += (cam.tz - cam.z) * Math.min(1, dt * 8); cam.dist += (cam.tdist - cam.dist) * Math.min(1, dt * 6);
   const pitch = .62 + (cam.dist - 160) / 1340 * .35, gy = heightAt(cam.x, cam.z);
   camera.position.set(cam.x + Math.sin(cam.yaw) * Math.cos(pitch) * cam.dist, gy + Math.sin(pitch) * cam.dist, cam.z + Math.cos(cam.yaw) * Math.cos(pitch) * cam.dist);
@@ -240,14 +253,14 @@ export function render(st) {
   const day = 1 - night, dusk = Math.max(0, 1 - Math.abs(night - .5) * 3.2);
   sun.position.set(cam.x - 500 + night * 900, 900, cam.z - 400); sun.target.position.set(cam.x, 0, cam.z);
   sun.intensity = (.2 + day * 3) * (rain ? .45 : 1); sun.color.setRGB(1, .95 - dusk * .25, .86 - dusk * .45).lerp(tmpC.set(.55, .68, 1), night * .9);
-  hemi.intensity = .25 + day * .5; scene.environmentIntensity = .25 + day * .6;
+  hemi.intensity = .25 + day * .5 + flash * 3; scene.environmentIntensity = .25 + day * .6;
   const sky = tmpC.set(0x9fc3d8).lerp(new THREE.Color(0x081426), night * .85); if (dusk > 0) sky.lerp(new THREE.Color(0xff9e6b), dusk * .3); if (rain) sky.lerp(new THREE.Color(0x78909c), .45);
   scene.background.copy(sky); scene.fog.color.copy(sky); scene.fog.near = 700 + cam.dist * .6; scene.fog.far = 2000 + cam.dist;
   lampMat().emissiveIntensity = .2 + night * 2.4;
   const w = scene.userData.water; if (w) w.userData.wn.offset.set(t * .01, t * .007);
   for (const f of fallers) if (f.on) { f.t += dt; const k = Math.min(1, f.t / 1.3); f.g.rotation.x = -(k * k) * 1.5; if (f.t > 2.2) { f.on = false; f.g.visible = false; } }
   for (const [, e] of bModels) { if (e.spin) e.spin.rotation.z += dt * 1.2; if (e.flag) e.flag.rotation.y = Math.sin(t * 2) * .25; }
-  updateAtmo({ t, dt, night, dusk, rain, camT: new THREE.Vector3(cam.x, 0, cam.z), sunPos: sun.position, zone: { style: "kiefer", night: false, snow: false } });
+  updateAtmo({ t, dt, night, dusk, rain, camT: new THREE.Vector3(cam.x, 0, cam.z), sunPos: sun.position, zone: { style: season === 3 ? "fichte" : "kiefer", night: false, snow: season === 3 } });
   renderer.render(scene, camera);
 }
 export function info() { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles }; }

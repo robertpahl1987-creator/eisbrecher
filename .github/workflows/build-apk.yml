@@ -32,6 +32,16 @@ jobs:
             ls -la waldbaron-pak-$V.zip
             gh release upload daten "waldbaron-pak-$V.zip"
           fi
+      - name: 4K-Zusatzpaket veröffentlichen (nur wenn es sich geändert hat)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(cd pak4k && find . -type f | sort | xargs sha256sum | sha256sum | cut -c1-12)
+          echo "$V" > app/src/main/assets/pakver4k.txt
+          if ! gh release view daten --json assets -q '.assets[].name' | grep -qx "waldbaron-pak4k-$V.zip"; then
+            (cd pak4k && zip -q -0 -r "../waldbaron-pak4k-$V.zip" .)
+            gh release upload daten "waldbaron-pak4k-$V.zip"
+          fi
       - name: Test-App und Spiel bauen
         run: |
           set -o pipefail

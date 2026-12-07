@@ -67,8 +67,10 @@ public class MainActivity extends Activity {
         // Spiel über eine https-Adresse laden, damit 3D-Module (Three.js) funktionieren
         // Grafik-Datenpaket liegt nach dem einmaligen Download im App-Speicher (files/pak)
         File pakDir = new File(getFilesDir(), "pak"); pakDir.mkdirs();
+        File pak4Dir = new File(getFilesDir(), "pak4k"); pak4Dir.mkdirs();
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/pak/", new WebViewAssetLoader.InternalStoragePathHandler(this, pakDir))
+                .addPathHandler("/assets/pak4k/", new WebViewAssetLoader.InternalStoragePathHandler(this, pak4Dir))
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -100,15 +102,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void notify(int id, int delaySec, String title, String text) { runOnUiThread(() -> schedule(id, delaySec, title, text)); }
         @JavascriptInterface public void cancelAll() { runOnUiThread(MainActivity.this::cancelAllNotifications); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> MainActivity.this.checkUpdate(true)); }
-        @JavascriptInterface public String pakVersion() { return pakVer(); }
-        @JavascriptInterface public void pakDownload(String url, String ver) { MainActivity.this.pakDownload(url, ver); }
+        @JavascriptInterface public String pakVersion() { return pakVer("pak"); }
+        @JavascriptInterface public String pakVersionOf(String name) { return pakVer(name); }
+        @JavascriptInterface public void pakDownload(String url, String ver) { MainActivity.this.pakDownload(url, ver, "pak"); }
+        @JavascriptInterface public void pakDownloadTo(String url, String ver, String name) { if ("pak".equals(name) || "pak4k".equals(name)) MainActivity.this.pakDownload(url, ver, name); }
+        @JavascriptInterface public void pakDelete(String name) { if ("pak4k".equals(name)) { rmrf(new File(getFilesDir(), name)); new File(getFilesDir(), name).mkdirs(); } }
         @JavascriptInterface public String freeMB() { return String.valueOf(getFilesDir().getUsableSpace() / 1048576L); }
     }
 
     // ---------- Grafik-Datenpaket (einmaliger Download, danach offline) ----------
     private volatile boolean pakBusy = false;
-    private String pakVer() {
-        try { File f = new File(new File(getFilesDir(), "pak"), ".ver"); if (!f.exists()) return ""; return read(new java.io.FileInputStream(f)).trim(); }
+    private String pakVer(String name) {
+        try { File f = new File(new File(getFilesDir(), name), ".ver"); if (!f.exists()) return ""; return read(new java.io.FileInputStream(f)).trim(); }
         catch (Exception e) { return ""; }
     }
     private long lastJs = 0;
@@ -117,13 +122,13 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript(code, null));
     }
     private static void rmrf(File f) { if (f.isDirectory()) { File[] l = f.listFiles(); if (l != null) for (File c : l) rmrf(c); } f.delete(); }
-    private void pakDownload(final String url, final String ver) {
+    private void pakDownload(final String url, final String ver, final String name) {
         if (pakBusy) return; pakBusy = true;
         new Thread(() -> {
-            File zip = new File(getCacheDir(), "pak-" + ver + ".zip");
+            File zip = new File(getCacheDir(), name + "-" + ver + ".zip");
             try {
                 // alte, halbe Downloads anderer Versionen aufräumen
-                File[] old = getCacheDir().listFiles(); if (old != null) for (File o : old) if (o.getName().startsWith("pak-") && !o.equals(zip)) o.delete();
+                File[] old = getCacheDir().listFiles(); if (old != null) for (File o : old) if (o.getName().startsWith(name + "-") && !o.equals(zip)) o.delete();
                 long have = zip.exists() ? zip.length() : 0, total = -1;
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setInstanceFollowRedirects(true); c.setConnectTimeout(20000); c.setReadTimeout(60000);
@@ -140,7 +145,7 @@ public class MainActivity extends Activity {
                     out.close(); in.close();
                 }
                 // entpacken
-                File neu = new File(getFilesDir(), "pak_neu"); rmrf(neu); neu.mkdirs();
+                File neu = new File(getFilesDir(), name + "_neu"); rmrf(neu); neu.mkdirs();
                 String base = neu.getCanonicalPath() + File.separator;
                 java.util.zip.ZipFile zf = new java.util.zip.ZipFile(zip); int cnt = zf.size(), k = 0;
                 java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
@@ -153,7 +158,7 @@ public class MainActivity extends Activity {
                     k++; js("window.onPak&&onPak(" + (0.9 + 0.1 * k / cnt) + ",'entpacken',0,0)", false);
                 }
                 zf.close();
-                File pak = new File(getFilesDir(), "pak"); rmrf(pak);
+                File pak = new File(getFilesDir(), name); rmrf(pak);
                 if (!neu.renameTo(pak)) throw new IOException("Umbenennen fehlgeschlagen");
                 FileOutputStream vo = new FileOutputStream(new File(pak, ".ver")); vo.write(ver.getBytes("UTF-8")); vo.close();
                 zip.delete();

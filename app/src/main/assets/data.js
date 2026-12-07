@@ -41,11 +41,14 @@ export const BDEF = {
   schmiede: { n: "Werkzeugschmiede", ic: "🔨", size: 2, cost: { brett: 3, stein: 4 }, worker: "koenig", in: { erz: 1, kohle: 1 }, out: "werkzeug", t: 18, unlock: 20, desc: "Schmiedet Werkzeug. Jeder neue Arbeiter braucht eins." },
   schreiner:{ n: "Schreinerei",   ic: "🪑", size: 2, cost: { brett: 4, stein: 3 }, worker: "klassik", in: { brett: 2 }, out: "moebel", t: 16, unlock: 30, desc: "Baut Möbel aus Brettern – begehrt beim Händler." },
   markt:    { n: "Marktplatz",    ic: "⚖️", size: 3, cost: { brett: 6, stein: 6, werkzeug: 2 }, worker: "koenig", in: { moebel: 1 }, out: "gold", t: 20, unlock: 30, desc: "Händler kaufen Möbel gegen Goldtaler." },
+  fuhrhof:  { n: "Fuhrhof",       ic: "🐴", size: 2, cost: { brett: 5, stein: 3, werkzeug: 1 }, carts: 2, unlock: 25, desc: "2 Pferdekarren bringen je 4 Waren auf einmal zu weit entfernten Lagern." },
   lager:    { n: "Lagerhaus",     ic: "📦", size: 2, cost: { brett: 4, stein: 2 }, store: true, desc: "Zweites Lager – kurze Wege für deine Träger." },
   turm:     { n: "Wachturm",      ic: "🗼", size: 1, cost: { brett: 3, stein: 5 }, terr: 7, desc: "Vergrößert dein Gebiet." },
   kirche:   { n: "Kapelle",       ic: "⛪", size: 2, cost: { brett: 8, stein: 10, gold: 5 }, unlock: 40, happy: 1, desc: "Macht deine Siedler froh: alle arbeiten 20 % schneller." }
 };
-export const BUILD_ORDER = ["wohn", "holzf", "foerster", "saege", "stein", "fischer", "jaeger", "lager", "turm", "hof", "muehle", "baecker", "koehler", "mine", "schmiede", "schreiner", "markt", "kirche"];
+export const BUILD_ORDER = ["road", "wohn", "holzf", "foerster", "saege", "stein", "fischer", "jaeger", "lager", "turm", "hof", "muehle", "baecker", "koehler", "mine", "schmiede", "fuhrhof", "schreiner", "markt", "kirche"];
+export const SEASONS = [["🌸", "Frühling"], ["☀️", "Sommer"], ["🍂", "Herbst"], ["❄️", "Winter"]];
+export const SEASON_LEN = 360;
 export const BUILD_TIME = 2.5; // Sekunden je Baustoff
 
 // Siedlungs-Stufen nach Einwohnern

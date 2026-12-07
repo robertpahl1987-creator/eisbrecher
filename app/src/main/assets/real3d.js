@@ -118,10 +118,18 @@ export function envFor(style, pmrem) {
 }
 
 // ---------- Forstarbeiter (Skelett-Animation) ----------
-export function makeWorker(outfitId) {
-  const src = PAK.char.soldier; if (!src) return null;
+let femClips = null;
+export function makeWorker(outfitId, kind) {
+  const fem = kind === "frau" && PAK.char.michelle, src = fem ? PAK.char.michelle : PAK.char.soldier, anim = PAK.char.soldier; if (!src || !anim) return null;
   const root = new THREE.Group(), model = skClone(src.scene); model.scale.setScalar(12); root.add(model);
   const mat = new THREE.MeshStandardMaterial({ map: PAK.outfits[outfitId] || null, roughness: .75, metalness: .05 });
+  if (fem) { model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    if (!femClips) femClips = anim.animations.map(c => { const k = c.clone(); k.tracks = k.tracks.filter(t => !t.name.endsWith(".position")); return k; });
+    const mixer = new THREE.AnimationMixer(model), acts = {}; for (const c of femClips) acts[c.name.toLowerCase()] = mixer.clipAction(c);
+    ["idle", "walk", "run"].forEach(k => { if (acts[k]) { acts[k].play(); acts[k].setEffectiveWeight(k === "idle" ? 1 : 0); } });
+    const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name.replace("mixamorig", "").replace(":", "")] = o; });
+    const holder = new THREE.Group(); if (bones.RightHand) { bones.RightHand.add(holder); holder.scale.setScalar(1 / 12); }
+    root.userData = { model, mixer, acts, bones, mats: [], w: { idle: 1, walk: 0, run: 0 }, holder, fem: true }; return root; }
   model.traverse(o => { if (o.isSkinnedMesh || o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const nm = o.material && o.material.normalMap; o.material = mat.clone(); o.material.normalMap = nm; if (/visor/i.test(o.name)) { o.material.userData.visor = true; o.material.map = null; o.material.color.set(0x263238); o.material.roughness = .15; o.material.metalness = .6; } } });
   const mixer = new THREE.AnimationMixer(model), acts = {};
   for (const c of src.animations) acts[c.name.toLowerCase()] = mixer.clipAction(c);
@@ -140,7 +148,7 @@ export function addSilhouette(w) {
   w.userData.model.traverse(o => { if (o.isSkinnedMesh) list.push(o); });
   for (const o of list) { const g = new THREE.SkinnedMesh(o.geometry, gm); g.bind(o.skeleton, o.bindMatrix); g.frustumCulled = false; g.renderOrder = 30; o.parent.add(g); (w.userData.sil = w.userData.sil || []).push(g); }
 }
-export function setWorkerOutfit(w, id) { const t = PAK.outfits[id]; if (!t) return; for (const m of w.userData.mats) if (!m.userData.visor) { m.map = t; m.needsUpdate = true; } }
+export function setWorkerOutfit(w, id) { const t = PAK.outfits[id]; if (!t || w.userData.fem) return; for (const m of w.userData.mats) if (!m.userData.visor) { m.map = t; m.needsUpdate = true; } }
 // Bewegung: sp = Tempo, chop = Hacken/Sägen (0/1), saw = Motorsäge, sit = im Fahrzeug
 export function animWorker(w, dt, t, sp, chop, saw, sit) {
   const u = w.userData, tgt = { idle: sp < 5 || sit ? 1 : 0, walk: !sit && sp >= 5 && sp < 75 ? 1 : 0, run: !sit && sp >= 75 ? 1 : 0 };

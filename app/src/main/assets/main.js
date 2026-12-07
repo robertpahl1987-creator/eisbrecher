@@ -1,5 +1,6 @@
 // ================== Waldbaron – Siedler-Aufbauspiel: Spiellogik, Menüs, Hauptschleife ==================
-import { fmt, N, T, WORLD, HQ_TILE, GOODS, FOOD, BDEF, BUILD_ORDER, BUILD_TIME, RANKS, MISSIONS, SB_URL, SB_KEY } from "./data.js";
+import { fmt, N, T, WORLD, HQ_TILE, GOODS, FOOD, BDEF, BUILD_ORDER, BUILD_TIME, RANKS, MISSIONS, SEASONS, SEASON_LEN, SB_URL, SB_KEY } from "./data.js";
+import { initLife, drawRoads, syncCarts, syncKids, updateLife } from "./life.js";
 import { makeMap, GRASS, WATER, MOUNT, rng } from "./mapgen.js";
 import * as R from "./scene3d.js";
 import { initAudio, snd, setOpts, updateAmbient, setMood, speak } from "./audio.js";
@@ -26,7 +27,7 @@ let S = freshSave();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
 function save() { S.saved = Date.now(); S.cam = R.camState ? R.camState() : S.cam; S.trees = trees.map(t => [Math.round(t.x), Math.round(t.z), +t.g.toFixed(3), t.k, +t.sc.toFixed(2), +t.rot.toFixed(2)]); S.rocks = rocks.map(r => [r.tx, r.ty, r.n, r.v]);
   S.buildings = B.map(b => ({ uid: b.uid, type: b.type, tx: b.tx, ty: b.ty, rot: b.rot, v: b.v, done: b.done, used: b.used, got: b.got, inp: b.inp, out: b.out, staffed: b.staffed }));
-  S.fields = fields.map(f => [f.tx, f.ty, +f.g.toFixed(3), f.farm]); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+  S.fields = fields.map(f => [f.tx, f.ty, +f.g.toFixed(3), f.farm]); S.roads = []; S.wear = []; for (let i = 0; i < N * N; i++) { if (roads[i]) S.roads.push(i); if (wear[i] > 20) S.wear.push([i, Math.round(wear[i])]); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 const stock = g => S.stock[g] || 0;
 const addStock = (g, n) => { S.stock[g] = Math.max(0, stock(g) + n); };
 
@@ -37,6 +38,7 @@ let rocks = S.rocks ? S.rocks.map(a => ({ tx: a[0], ty: a[1], x: (a[0] + .5) * T
 let fields = (S.fields || []).map(a => ({ tx: a[0], ty: a[1], g: a[2], farm: a[3] }));
 const tIdx = (x, y) => y * N + x, inMap = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
 const tileType = (x, y) => inMap(x, y) ? map.type[tIdx(x, y)] : MOUNT;
+const roads = new Uint8Array(N * N), wear = new Float32Array(N * N); (S.roads || []).forEach(i => roads[i] = 1); (S.wear || []).forEach(([i, v]) => wear[i] = v);
 let occ = new Int32Array(N * N), treeAt = new Map(), rockAt = new Map(), fieldAt = new Map();
 function reindex() {
   treeAt = new Map(); for (const t of trees) if (t.alive) treeAt.set(tIdx(t.tx, t.ty), t);
@@ -78,7 +80,7 @@ function canPlace(type, tx, ty) {
   for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) {
     if (!inMap(x, y)) return "Außerhalb der Karte"; const i = tIdx(x, y);
     if (!owned[i]) return "Nicht in deinem Gebiet"; if (map.type[i] === WATER) return "Wasser"; if (map.type[i] === MOUNT) return "Zu steil";
-    if (occ[i]) return "Schon bebaut"; if (treeAt.has(i)) return "Bäume im Weg"; if (rockAt.has(i)) return "Felsen im Weg"; if (fieldAt.has(i)) return "Feld im Weg";
+    if (occ[i]) return "Schon bebaut"; if (roads[i]) return "Straße im Weg"; if (treeAt.has(i)) return "Bäume im Weg"; if (rockAt.has(i)) return "Felsen im Weg"; if (fieldAt.has(i)) return "Feld im Weg";
   }
   const near = (tt, r) => { for (let y = ty - r; y < ty + s + r; y++) for (let x = tx - r; x < tx + s + r; x++) if (tileType(x, y) === tt) return true; return false; };
   if (d.needWater && !near(WATER, 3)) return "Muss am Wasser stehen";
@@ -97,6 +99,7 @@ function walk(p, tx, tz, dt, speed) {
   const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 2.5) { p.sp = 0; return true; }
   let a = Math.atan2(dx, dz);
   for (const off of [0, .5, -.5, 1, -1, 1.5, -1.5]) { const aa = a + off * (p.id % 2 ? 1 : -1), nx = p.x + Math.sin(aa) * 12, nz = p.z + Math.cos(aa) * 12, tt = tileType(Math.floor(nx / T), Math.floor(nz / T)); if (tt === GRASS || d < 14) { a = aa; break; } }
+  const ti = tIdx(Math.max(0, Math.min(N - 1, Math.floor(p.x / T))), Math.max(0, Math.min(N - 1, Math.floor(p.z / T)))); speed *= roads[ti] ? 1.6 : wear[ti] > 60 ? 1.2 : 1; if (!roads[ti]) wear[ti] = Math.min(150, wear[ti] + dt * .6);
   const st = Math.min(d, speed * dt); p.x += Math.sin(a) * st; p.z += Math.cos(a) * st; p.a = a + Math.PI; p.sp = speed; return false;
 }
 const speedMul = () => (S.hungry ? .5 : 1) * (happy() ? 1.2 : 1) * (S.speed || 1);
@@ -147,7 +150,7 @@ function updateCarrier(p, dt) {
       else { to.inp[k.g] = (to.inp[k.g] || 0) + 1; to.inc[k.g] = Math.max(0, (to.inc[k.g] || 0) - 1); }
       freeSettler(p); } }
 }
-function updateIdle(p, dt) { const st = nearestStorage(p.x, p.z); if (!st) { p.sp = 0; return; } const [x, z] = bDoor(st); const ox = ((p.id * 37) % 60) - 30, oz = ((p.id * 53) % 30) + 6; if (dist(p.x, p.z, x + ox, z + oz) > 4) walk(p, x + ox, z + oz, dt, 30); else p.sp = 0; }
+function updateIdle(p, dt) { const st = nearestStorage(p.x, p.z); if (!st) { p.sp = 0; return; } const [x, z] = bDoor(st); const ox = ((p.id * 37) % 140) - 70, oz = ((p.id * 53) % 50) + 8; if (dist(p.x, p.z, x + ox, z + oz) > 4) walk(p, x + ox, z + oz, dt, 30); else p.sp = 0; }
 
 // ================== Bauen ==================
 function updateBuilder(p, dt) {
@@ -200,7 +203,7 @@ function nearBuilding(x, y) { for (let yy = y - 1; yy <= y + 1; yy++) for (let x
 function finishTarget(b, d, tg) {
   if (tg.kind === "tree") { const t = tg.o; t.claim = 0; if (!t.alive) return null; t.alive = false; trees = trees.filter(o => o !== t); reindex(); R.fellTree(t, Math.random() * 6.28); R.setTrees(trees); maybeSnd("fall", t.x, t.z); return "stamm"; }
   if (tg.kind === "rock") { const r = tg.o; r.claim = 0; if (r.n <= 0) return null; r.n--; if (r.n <= 0) { rocks = rocks.filter(o => o !== r); reindex(); } R.setRocks(rocks); return "stein"; }
-  if (tg.kind === "fish") return Math.random() < .85 ? "fisch" : null;
+  if (tg.kind === "fish") return Math.random() < (seasonIdx() === 3 ? .35 : .85) ? "fisch" : null;
   if (tg.kind === "hunt") return Math.random() < .7 ? "fleisch" : null;
   if (tg.kind === "plant") { const i = tIdx(tg.tx, tg.ty); if (!treeAt.has(i) && !occ[i]) { trees.push({ x: tg.x, z: tg.z, tx: tg.tx, ty: tg.ty, g: .05, k: Math.random() < .65 ? 0 : 1, sc: .8 + Math.random() * .4, rot: Math.random() * 6.28, alive: true }); reindex(); R.setTrees(trees); } return null; }
   if (tg.kind === "sow") { const i = tIdx(tg.tx, tg.ty); if (!fieldAt.has(i) && !occ[i]) { fields.push({ tx: tg.tx, ty: tg.ty, g: .02, farm: b.uid }); reindex(); R.setFields(fields); } return null; }
@@ -221,8 +224,9 @@ function updatePeople(dt) {
 let growAcc = 0;
 function updateGrowth(dt) {
   growAcc += dt * (S.speed || 1); if (growAcc < 1) return; const k = growAcc; growAcc = 0; let tr = false, fl = false;
-  for (const t of trees) if (t.g < 1) { t.g = Math.min(1, t.g + k / 140); tr = true; }
-  for (const f of fields) if (f.g < 1) { f.g = Math.min(1, f.g + k / 75); fl = true; }
+  const win = seasonIdx() === 3; for (const t of trees) if (t.g < 1 && !win) { t.g = Math.min(1, t.g + k / 140); tr = true; }
+  if (!win) for (const f of fields) if (f.g < 1) { f.g = Math.min(1, f.g + k / 75); fl = true; }
+  for (let i = 0; i < wear.length; i++) if (wear[i] > 0) wear[i] = Math.max(0, wear[i] - k * .02);
   if (tr) R.drawTrees(); if (fl) R.setFields(fields);
 }
 
@@ -241,15 +245,39 @@ function checkMission() {
 function captain(text) { $("capTxt").innerHTML = text; $("captain").classList.add("on"); say(text.replace(/<[^>]+>/g, "").replace(/[🪵🪚🪨🐟🌾🥡🍞🍖⚫⛏️🔨🪑🪙·]/gu, ""), true); }
 $("capOk").onclick = () => $("captain").classList.remove("on");
 
+// ================== Jahreszeiten & Wetter ==================
+const seasonIdx = () => Math.floor(S.time / SEASON_LEN) % 4;
+let lastSeason = -1, rain = 0, rainT = 120 + Math.random() * 200, flash = 0;
+function updateWeather(dt) {
+  const s = seasonIdx(); if (s !== lastSeason) { if (lastSeason >= 0) { toast(SEASONS[s][0] + " Es wird " + SEASONS[s][1] + "!" + (s === 3 ? "<br>Felder und Bäume ruhen, der See friert zu – Fischer fangen wenig." : ""), 3.5); say(["Der Frühling ist da!", "Sommer! Jetzt wächst alles.", "Herbst. Das Laub färbt sich.", "Winter! Sorgt für genug Vorräte."][s]); } lastSeason = s; R.setSeason(s); }
+  if (rain > 0) { rain -= dt; if (rain > 0 && s !== 3 && Math.random() < dt * .08) { flash = 1; setTimeout(() => snd("break"), 400 + Math.random() * 900); } }
+  else { rainT -= dt; if (rainT <= 0) { rainT = 180 + Math.random() * 240; rain = 40 + Math.random() * 50; } }
+  flash = Math.max(0, flash - dt * 4);
+}
+// ================== Pferdekarren ==================
+let C = [], cid = 1;
+function updateCarts(dt) {
+  const want = B.filter(b => b.done && BDEF[b.type].carts).reduce((a, b) => a + BDEF[b.type].carts, 0);
+  while (C.length < want) { const h = B.find(b => b.done && BDEF[b.type].carts); const [x, z] = bDoor(h); C.push({ id: cid++, x, z, a: 0, sp: 0, st: "idle", home: h.uid, load: 0 }); }
+  while (C.length > want) { const c = C.pop(); if (c.load) addStock(c.g, c.load); }
+  for (const c of C) {
+    if (c.st === "idle") { c.sp = 0; const h = byUid(c.home); if (h) { const [x, z] = bDoor(h); walk(c, x + 8, z + 10, dt, 50); }
+      for (const b of B) { if (!b.done || BDEF[b.type].store || !BDEF[b.type].out || b.out - b.outRes < 3) continue; const [x, z] = bDoor(b), st = nearestStorage(x, z); if (!st || dist(x, z, ...bDoor(st)) < 200) continue; const n = Math.min(4, b.out - b.outRes); b.outRes += n; c.st = "hin"; c.from = b.uid; c.to = st.uid; c.n = n; c.g = BDEF[b.type].out; break; } }
+    else if (c.st === "hin") { const f = byUid(c.from); if (!f) { c.st = "idle"; continue; } if (walk(c, ...bDoor(f), dt, 55)) { f.out = Math.max(0, f.out - c.n); f.outRes = Math.max(0, f.outRes - c.n); c.load = c.n; c.st = "weg"; } }
+    else if (c.st === "weg") { const t = byUid(c.to) || nearestStorage(c.x, c.z); if (!t) continue; if (walk(c, ...bDoor(t), dt, 55)) { addStock(c.g, c.load); c.load = 0; c.st = "idle"; } }
+  }
+}
 // ================== Platzieren & Auswählen ==================
 let placing = null, sel = null;
 function startPlace(type) {
-  closeSheet(); const c = R.camState(), [tx, ty] = [Math.floor(c.x / T), Math.floor(c.z / T)]; placing = { type, tx, ty };
+  closeSheet(); if (type === "road") { placing = { type: "road" }; $("placeBar").classList.add("on"); $("placeName").textContent = "🛣️ Straßen bauen"; $("placeHint").textContent = "Tippe Felder an: Straße bauen (1 🪨) oder wieder entfernen. Träger laufen darauf 60 % schneller."; $("placeOk").textContent = "✔ Fertig"; select(null); return; }
+  $("placeOk").textContent = "🏗️ Bauen"; const c = R.camState(), [tx, ty] = [Math.floor(c.x / T), Math.floor(c.z / T)]; placing = { type, tx, ty };
   $("placeBar").classList.add("on"); $("placeName").textContent = BDEF[type].ic + " " + BDEF[type].n; updatePlace(); select(null);
 }
-function updatePlace() { if (!placing) return; const err = canPlace(placing.type, placing.tx, placing.ty); placing.err = err; R.showGhost(placing.type, placing.tx, placing.ty, !err); $("placeHint").textContent = err ? "⛔ " + err : "✔ Passt – tippe auf „Bauen“"; const d = BDEF[placing.type]; R.showArea(...(() => { const s = d.size; return [(placing.tx + s / 2) * T, (placing.ty + s / 2) * T]; })(), d.area ? d.area * T : 0); }
+function updatePlace() { if (!placing || placing.type === "road") return; const err = canPlace(placing.type, placing.tx, placing.ty); placing.err = err; R.showGhost(placing.type, placing.tx, placing.ty, !err); $("placeHint").textContent = err ? "⛔ " + err : "✔ Passt – tippe auf „Bauen“"; const d = BDEF[placing.type]; R.showArea(...(() => { const s = d.size; return [(placing.tx + s / 2) * T, (placing.ty + s / 2) * T]; })(), d.area ? d.area * T : 0); }
 function endPlace(ok) {
   if (!placing) return;
+  if (placing.type === "road") { placing = null; $("placeBar").classList.remove("on"); save(); return; }
   if (ok) { if (placing.err) { toast("⛔ " + placing.err, 1.8); return; } const b = newBuilding(placing.type, placing.tx, placing.ty, false); R.syncBuilding({ ...b, prog: 0 }); snd("buy"); vib(25); if (!S.helpSeen) { S.helpSeen = true; toast("🏗️ Ein Baumeister kommt, die Träger bringen Bretter und Steine.", 3.5); } }
   placing = null; R.showGhost(null); R.showArea(0, 0, 0); $("placeBar").classList.remove("on"); save();
 }
@@ -287,7 +315,7 @@ const head = (t, back) => `<h2>${back ? `<button data-act="more">‹</button>` :
 const costTxt = c => Object.entries(c).map(([g, n]) => `<span class="${stock(g) >= n ? "" : "neg"}">${n}${GOODS[g].ic}</span>`).join(" ");
 function showBuild() {
   let h = head("🏗️ Bauen") + `<div class="bgrid">`;
-  for (const k of BUILD_ORDER) { const d = BDEF[k], lock = d.unlock && S.pop < d.unlock; h += `<button class="bcard ${lock ? "lock" : ""}" data-act="place" data-k="${k}" ${lock ? "disabled" : ""}><span class="bi">${d.ic}</span><b>${d.n}</b><small>${lock ? "🔒 ab " + d.unlock + " Siedlern" : costTxt(d.cost)}</small></button>`; }
+  for (const k of BUILD_ORDER) { if (k === "road") { h += `<button class="bcard" data-act="place" data-k="road"><span class="bi">🛣️</span><b>Straße</b><small>1🪨 je Feld</small></button>`; continue; } const d = BDEF[k], lock = d.unlock && S.pop < d.unlock; h += `<button class="bcard ${lock ? "lock" : ""}" data-act="place" data-k="${k}" ${lock ? "disabled" : ""}><span class="bi">${d.ic}</span><b>${d.n}</b><small>${lock ? "🔒 ab " + d.unlock + " Siedlern" : costTxt(d.cost)}</small></button>`; }
   sheet(h + `</div><small style="opacity:.7">Baustoffe musst du nicht sofort haben – die Träger bringen sie, sobald sie da sind.</small>`, "build");
 }
 function showStock() {
@@ -315,8 +343,19 @@ function showHelp() {
 function showSettings() {
   const b = (k, on) => `<button class="buy ${on ? "" : "red"}" data-act="set" data-k="${k}">${on ? "An" : "Aus"}</button>`, q = { ultra: "Ultra", hoch: "Hoch", mittel: "Mittel" };
   sheet(head("⚙️ Einstellungen", 1) + [["🔊", "Geräusche", b("sound", S.sound)], ["🎵", "Musik", b("music", S.music)], ["🗣️", "Sprache (Förster Hansen)", b("voice", S.voice)], ["📳", "Vibration", b("vib", S.vib)],
-    ["🖥️", "Grafik", `<button class="buy blue" data-act="gfx">${q[S.gfx]}</button>`], ["🧱", "Texturen (nach Neustart)", `<button class="buy blue" data-act="tex">${S.tex === "1k" ? "Standard 1K" : "Ultra 2K"}</button>`],
+    ["🖥️", "Grafik", `<button class="buy blue" data-act="gfx">${q[S.gfx]}</button>`], ["🧱", "Texturen (nach Neustart)", `<button class="buy blue" data-act="tex">${TEXN[S.tex] || "Ultra 2K"}</button>`],
+    ["💎", "4K-Zusatzpaket (134 MB) – " + (has4k() ? "installiert" : "nicht geladen") + "<br><small>4K Boden: gestochen scharfer Boden. 4K alles: auch Gebäude – nur für sehr starke Handys.</small>", has4k() ? `<button class="buy red" data-act="del4k">Löschen</button>` : `<button class="buy" data-act="get4k">Laden</button>`],
     ["ℹ️", "Version " + (AND && AND.version ? AND.version() : "Web"), AND && AND.checkUpdate ? `<button class="buy blue" data-act="upd">Update?</button>` : ""]].map(([i, t, x]) => `<div class="card"><div class="ic">${i}</div><div class="tx"><b>${t}</b></div>${x}</div>`).join(""), "settings");
+}
+const TEXN = { "1k": "Standard 1K", "2k": "Ultra 2K", "4kb": "4K Boden", "4ka": "4K alles" };
+const has4k = () => !AND || !AND.pakVersionOf ? true : !!AND.pakVersionOf("pak4k");
+async function get4k() {
+  if (!AND || !AND.pakDownloadTo) return toast("Nur in der App möglich", 2);
+  let v = ""; try { v = (await (await fetch("pakver4k.txt")).text()).trim(); } catch (e) {} if (!v) return toast("4K-Paket nicht gefunden", 2);
+  const card = e => { const el = document.querySelector('[data-act="get4k"]'); if (el) el.outerHTML = `<span id="dl4k" style="font-weight:800">${e}</span>`; else if ($("dl4k")) $("dl4k").textContent = e; };
+  card("Verbinde …");
+  window.onPak = (p, st, done, tot) => { if (st === "fehler") { card("❌ Abbruch – nochmal tippen"); return; } if (st === "fertig") { S.tex = "4kb"; save(); toast("💎 4K-Paket installiert! Wirkt nach dem nächsten Start.", 3); if (openPanel === "settings") showSettings(); return; } card(st === "laden" ? Math.round(done / 1048576) + " / " + Math.round(tot / 1048576) + " MB" : "Entpacken …"); };
+  AND.pakDownloadTo("https://github.com/robertpahl1987-creator/eisbrecher/releases/download/daten/waldbaron-pak4k-" + v + ".zip", v, "pak4k");
 }
 function showTest() {
   const t = (k, l) => `<button class="buy purple" style="margin:3px" data-act="tst" data-k="${k}">${l}</button>`;
@@ -333,7 +372,9 @@ $("panel").addEventListener("click", e => {
   if (act === "help") return showHelp(); if (act === "lb") return showLb(); if (act === "settings") return showSettings(); if (act === "test") return showTest(); if (act === "tst") return testAction(k);
   if (act === "set") { S[k] = !S[k]; setOpts({ sound: S.sound, music: S.music }); save(); return showSettings(); }
   if (act === "gfx") { S.gfx = { ultra: "hoch", hoch: "mittel", mittel: "ultra" }[S.gfx]; R.setQuality(S.gfx); save(); return showSettings(); }
-  if (act === "tex") { S.tex = S.tex === "1k" ? "2k" : "1k"; save(); return showSettings(); }
+  if (act === "tex") { const o = has4k() ? ["1k", "2k", "4kb", "4ka"] : ["1k", "2k"]; S.tex = o[(o.indexOf(S.tex) + 1) % o.length]; save(); toast("🧱 " + TEXN[S.tex] + " – wirkt nach dem nächsten Start", 2.5); return showSettings(); }
+  if (act === "get4k") return get4k();
+  if (act === "del4k") { if (AND && AND.pakDelete) AND.pakDelete("pak4k"); if (S.tex.startsWith("4k")) S.tex = "2k"; save(); return showSettings(); }
   if (act === "upd") return AND.checkUpdate();
   if (act === "newgame") { if (confirm("Wirklich eine neue Karte beginnen? Dein jetziger Spielstand geht verloren.")) { localStorage.removeItem(SAVE_KEY); location.reload(); } return; }
   if (act === "lbsave") { const n = ($("lbName").value || "").trim().slice(0, 16); if (n.length >= 2) { S.lbName = n; save(); showLb(); } return; }
@@ -370,6 +411,7 @@ ov.addEventListener("pointerup", upPt); ov.addEventListener("pointercancel", upP
 ov.addEventListener("wheel", e => { R.camZoom(e.deltaY > 0 ? 1.12 : .89); e.preventDefault(); }, { passive: false });
 function tap(x, y) {
   const g = R.pick(x, y); if (!g) return; const tx = Math.floor(g.x / T), ty = Math.floor(g.z / T);
+  if (placing && placing.type === "road") { if (!inMap(tx, ty)) return; const i = tIdx(tx, ty); if (roads[i]) { roads[i] = 0; addStock("stein", 1); } else { if (!owned[i] || map.type[i] !== GRASS || occ[i] || treeAt.has(i) || rockAt.has(i) || fieldAt.has(i)) { toast("⛔ Hier geht keine Straße", 1.2); return; } if (stock("stein") < 1) { toast("⛔ Kein Stein mehr", 1.2); return; } addStock("stein", -1); roads[i] = 1; snd("crunch"); } drawRoads(roads, wear); return; }
   if (placing) { const s = BDEF[placing.type].size; placing.tx = tx - Math.floor((s - 1) / 2); placing.ty = ty - Math.floor((s - 1) / 2); updatePlace(); return; }
   const uid = inMap(tx, ty) ? occ[tIdx(tx, ty)] : 0; select(uid ? byUid(uid) : null);
 }
@@ -378,9 +420,9 @@ function tap(x, y) {
 let hudKey = "";
 function updateHud() {
   const food = FOOD.reduce((a, f) => a + stock(f), 0), r = RANKS[rankIdx()][1];
-  const key = [S.pop, capacity(), stock("brett"), stock("stein"), stock("stamm"), food, stock("werkzeug"), stock("gold"), S.hungry, S.mission, r].join("|"); if (key === hudKey) return; hudKey = key;
+  const key = [seasonIdx(), rain > 0, S.pop, capacity(), stock("brett"), stock("stein"), stock("stamm"), food, stock("werkzeug"), stock("gold"), S.hungry, S.mission, r].join("|"); if (key === hudKey) return; hudKey = key;
   $("hudRes").innerHTML = `<span>👥 ${S.pop}/${capacity()}</span><span>🪚 ${fmt(stock("brett"))}</span><span>🪨 ${fmt(stock("stein"))}</span><span>🪵 ${fmt(stock("stamm"))}</span><span class="${S.hungry ? "neg" : ""}">🍽️ ${fmt(food)}</span><span>🔨 ${fmt(stock("werkzeug"))}</span>${stock("gold") ? `<span>🪙 ${fmt(stock("gold"))}</span>` : ""}`;
-  $("rank").textContent = "🏘️ " + r; const m = MISSIONS[S.mission]; $("mission").style.display = m ? "block" : "none"; if (m) $("mission").textContent = "📜 " + m.t;
+  $("rank").textContent = "🏘️ " + r + " · " + SEASONS[seasonIdx()][0] + " " + SEASONS[seasonIdx()][1] + (rain > 0 ? (seasonIdx() === 3 ? " · ❄️ Schneefall" : " · 🌧️ Regen") : ""); const m = MISSIONS[S.mission]; $("mission").style.display = m ? "block" : "none"; if (m) $("mission").textContent = "📜 " + m.t;
 }
 // Statussymbole über den Gebäuden
 const ctx2 = $("ov").getContext("2d");
@@ -397,9 +439,9 @@ function drawOverlay() {
 async function boot() {
   const lb = $("loadBar"), lt = $("loadTxt");
   const ok = await ensurePak(lb, lt);
-  if (ok) await R.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k" });
+  if (ok) await R.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k", tex4k: has4k() && S.tex === "4kb" ? "boden" : has4k() && S.tex === "4ka" ? "alles" : null });
   R.init($("gl"), S.gfx); onResize(); R.buildTerrain(map);
-  loadBuildings(); calcTerritory(); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
+  loadBuildings(); calcTerritory(); initLife(R.getScene(), R.heightAt, (x, z) => tileType(Math.floor(x / T), Math.floor(z / T)) === GRASS); drawRoads(roads, wear); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
   const hq = B.find(b => b.type === "hq"); if (S.cam) R.setCam(S.cam); else if (hq) { const [x, z] = bCenter(hq); R.setCam({ x, z: z + 40, d: 560, yaw: 0 }); }
   const ls = $("loading"); if (ls) ls.remove();
   setOpts({ sound: S.sound, music: S.music }); if (IS_TEST) $("testTag").style.display = "block";
@@ -420,10 +462,11 @@ async function ensurePak(lb, lt) {
     ask((have ? "🌲 Neues Grafik-Paket verfügbar!" : "🌲 Einmalig das Grafik-Paket laden") + "<br><small>ca. 160 MB · WLAN empfohlen · danach offline spielbar" + (free < 500 ? "<br>⚠️ Nur noch " + free + " MB frei" : "") + "</small>");
   });
 }
+function toolOf(p) { if (!p.work) return null; if (p.job === "build") return "hammer"; if (p.job !== "work") return null; const t = (byUid(p.task.b) || {}).type; return { holzf: "axe", fischer: "rod", stein: "pick", saege: "saw", schmiede: "hammer", schreiner: "saw", jaeger: null, foerster: "pick", hof: "pick" }[t] || null; }
 function onResize() { R.resize(innerWidth, innerHeight); }
 addEventListener("resize", onResize);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
-let last = performance.now(), jobT = 0, slowT = 0, saveT = 0, fpsA = 0, fpsN = 0;
+let roadT = 0, last = performance.now(), jobT = 0, slowT = 0, saveT = 0, fpsA = 0, fpsN = 0;
 const DAY = 600;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -433,15 +476,18 @@ function loop(now) {
   for (const b of B) if (!b.done && b.builder && !P.find(p => p.id === b.builder)) b.builder = null;
   for (const b of B) if (b.worker && !P.find(p => p.id === b.worker)) b.worker = null;
   for (const p of P) { if (p.job === "carry") updateCarrier(p, dt); else if (p.job === "build") updateBuilder(p, dt); else if (p.job === "work") updateWorker(p, dt); else updateIdle(p, dt); }
-  updatePeople(dtR); updateGrowth(dtR);
+  updatePeople(dtR); updateGrowth(dtR); updateWeather(dtR); updateCarts(dt);
+  roadT += dtR; if (roadT > 4) { roadT = 0; drawRoads(roads, wear); }
   slowT += dtR; if (slowT > 1) { slowT = 0; checkMission(); if (sel) renderInfo(); }
   saveT += dtR; if (saveT > 15) { saveT = 0; save(); }
   const ph = ((S.time + S.dayOffset) % DAY) / DAY;
   const nightLv = Math.max(0, Math.min(1, (Math.sin((ph - .25) * 6.283) * -1 - .25) * 1.6));
   // Siedler in Kameranähe darstellen (max. 90)
   const c = R.camState(); const vis = P.filter(p => !p.hide).sort((a, b) => dist(a.x, a.z, c.x, c.z) - dist(b.x, b.z, c.x, c.z)).slice(0, 90);
-  R.syncPeople(vis.map(p => ({ id: p.id, x: p.x, z: p.z, a: p.a, sp: p.sp, carry: p.carry, work: p.work, tool: p.job === "work" && p.work && ["holzf"].includes((byUid(p.task.b) || {}).type), outfit: p.outfit })), dtR, now / 1000);
-  R.render({ t: now / 1000, dt: dtR, night: nightLv, rain: false });
+  R.syncPeople(vis.map(p => ({ id: p.id, x: p.x, z: p.z, a: p.a, sp: p.sp, carry: p.carry, work: p.work, tool: toolOf(p), outfit: p.outfit })), dtR, now / 1000);
+  syncCarts(C.map(c => ({ id: c.id, x: c.x, z: c.z, a: c.a, sp: c.sp, load: c.load, col: c.g ? parseInt(GOODS[c.g].col.slice(1), 16) : 0 })), dtR);
+  syncKids(B.filter(b => b.type === "wohn" && b.done).map(b => { const [x, z] = bCenter(b); return { x, z }; }), dtR, now / 1000, nightLv); updateLife(dtR, now / 1000, seasonIdx(), nightLv);
+  R.render({ t: now / 1000, dt: dtR, night: nightLv, rain: rain > 0 && seasonIdx() !== 3, flash });
   drawOverlay(); updateHud(); updateAmbient(dtR, -1, false, 1 - nightLv, now / 1000); setMood(nightLv > .6 ? "nacht" : "hell");
   if (toastT > 0) { toastT -= dtR; if (toastT <= 0) $("toast").classList.remove("on"); }
   fpsA += dtR; fpsN++; if (fpsA > 1) { $("fps").textContent = Math.round(fpsN / fpsA) + " fps · " + P.length + " Siedler"; fpsA = 0; fpsN = 0; }

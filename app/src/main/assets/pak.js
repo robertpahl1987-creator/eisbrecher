@@ -18,12 +18,15 @@ export async function loadPak(onProgress = () => {}, opt = {}) {
   const tex = (url, srgb) => new Promise(res => tl.load(url, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null)));
   const glb = url => new Promise(res => gl.load(url, g => res(g), undefined, e => { console.warn(url, e); res(null); }));
   const jobs = [];
-  const hi = n => opt.ultra && man.tex2k && man.tex2k[n] ? "tex2k" : "tex";
+  let m4 = null; if (opt.tex4k) try { m4 = (await (await fetch("./pak4k/manifest.json")).json()).tex4k; } catch (e) {}
+  const BODEN = ["leafy_grass", "mossy_rock", "dirt_floor", "gravel_road", "cobblestone_floor_04", "snow_02"];
+  PAK.tex4k = !!m4;
+  const hi = n => m4 && m4[n] && (opt.tex4k === "alles" || BODEN.includes(n)) ? "../pak4k/tex4k" : opt.ultra && man.tex2k && man.tex2k[n] ? "tex2k" : "tex";
   PAK.ultra = !!opt.ultra;
   for (const n in man.tex) jobs.push(Promise.all([tex(`${B}${hi(n)}/${n}_d.jpg`, true), tex(`${B}${hi(n)}/${n}_n.jpg`), tex(`${B}tex/${n}_a.jpg`)]).then(([d, nn, a]) => { if (d) PAK.tex[n] = { map: d, normal: nn, arm: a }; }));
   for (const n of man.fol) jobs.push(tex(`${B}fol/${n}.webp`, true).then(t => { if (t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; PAK.fol[n] = t; } }));
   for (const n in man.props) jobs.push(glb(`${B}props/${n}.glb`).then(g => { if (g) PAK.props[n] = g.scene; }));
-  for (const n of ["soldier", "fox", "stork", "parrot"]) jobs.push(glb(`${B}char/${n}.glb`).then(g => { if (g) PAK.char[n] = g; }));
+  for (const n of ["soldier", "fox", "stork", "parrot", "horse"]) jobs.push(glb(`${B}char/${n}.glb`).then(g => { if (g) PAK.char[n] = g; }));
   for (const n of ["klassik", "foerster", "neon", "blau", "koenig"]) jobs.push(tex(`${B}char/outfit_${n}.jpg`, true).then(t => { if (t) { t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; PAK.outfits[n] = t; } }));
   for (const n of man.hdri) jobs.push(new Promise(res => hl.load(`${B}hdri/${n}.hdr`, t => { t.mapping = THREE.EquirectangularReflectionMapping; PAK.hdri[n] = t; res(); }, undefined, () => res())));
   await Promise.all(jobs);
