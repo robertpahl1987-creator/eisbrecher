@@ -126,8 +126,9 @@ export function drawRocks() {
 }
 
 // ---------- Gebietsgrenze (Grenzsteine) ----------
-let border;
+let border, eborder;
 function buildBorder() { border = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.4, 1.8, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: .8, emissive: 0x332200, emissiveIntensity: .2 }), 3000); border.count = 0; border.castShadow = true; border.frustumCulled = false; scene.add(border); }
+export function setEnemyBorder(cells) { if (!eborder) { eborder = new THREE.InstancedMesh(border.geometry, new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: .7, emissive: 0x440000, emissiveIntensity: .4 }), 800); eborder.frustumCulled = false; eborder.castShadow = true; scene.add(eborder); } let c = 0; for (const [x, z] of cells) { if (c >= 800) break; tmpM.compose(tmpV.set(x, heightAt(x, z), z), tmpQ.identity(), tmpS.set(1, 1, 1)); eborder.setMatrixAt(c++, tmpM); } eborder.count = c; eborder.instanceMatrix.needsUpdate = true; }
 export function setBorder(owned) {
   let c = 0; const isO = (x, y) => x >= 0 && y >= 0 && x < N && y < N && owned[y * N + x];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (isO(x, y) && (!isO(x + 1, y) || !isO(x - 1, y) || !isO(x, y + 1) || !isO(x, y - 1)) && (x + y) % 2 === 0 && c < 3000) { const wx = (x + .5) * T, wz = (y + .5) * T; tmpM.compose(tmpV.set(wx, heightAt(wx, wz), wz), tmpQ.identity(), tmpS.set(1, 1, 1)); border.setMatrixAt(c++, tmpM); }
@@ -151,6 +152,7 @@ function fitTo(g, size) { g.updateMatrixWorld(true); const b = new THREE.Box3().
 const MODEL = {
   hq: g => { stoneBase(g, 120, 90, 6); box(g, 120, 34, 90, M("rustic_stone_wall", 0xe0dccf), 0, 23, 0, 22); gableRoof(g, 120, 90, 40, .6, M("clay_roof_tiles", 0xffffff), M("rustic_stone_wall", 0xe0dccf), 6, "x"); for (const [x, z] of [[-60, -45], [60, -45], [-60, 45], [60, 45]]) { add(g, new THREE.CylinderGeometry(12, 13, 70, 16), M("rustic_stone_wall", 0xd6d0c0), x, 35, z); add(g, new THREE.ConeGeometry(15, 26, 16), M("grey_roof_01", 0xffffff), x, 83, z); } barnDoor(g, 0, -45, 26, 24, 0x5a3420); for (const x of [-34, 34]) windowAt(g, x, 26, -45.5, 10, 12); add(g, new THREE.CylinderGeometry(.8, .8, 50, 6), steel(0x555), 60, 120, -45); const fl = add(g, new THREE.PlaneGeometry(22, 14), new THREE.MeshStandardMaterial({ color: 0x2e7d32, side: THREE.DoubleSide, roughness: .8 }), 71, 138, -45); fl.userData.flag = true; },
   wohn: (g, v) => cottage(g, v),
+  burg: g => { MODEL.hq(g); g.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(.55); } if (o.userData.flag) o.material.color.set(0x8e0000); }); },
   holzf: g => { cottage(g, 1); for (let i = 0; i < 4; i++) add(g, new THREE.CylinderGeometry(2.6, 2.6, 22, 10).rotateX(Math.PI / 2), M("pine_bark", 0xa08060), 30 + (i % 2) * 5.4, 2.6 + Math.floor(i / 2) * 4.6, 10); add(g, new THREE.CylinderGeometry(4, 4.4, 5, 14), M("pine_bark", 0x9c7a5a), -30, 2.5, 18); const ax = axeModel(); if (ax) { ax.position.set(-30, 5, 18); ax.rotation.set(.4, .5, .1); g.add(ax); } },
   foerster: g => { cottage(g, 3); for (let i = 0; i < 6; i++) add(g, new THREE.ConeGeometry(2.5, 7, 8), M("forest_leaves_02", 0x5aa040), -26 + (i % 3) * 7, 3.5, 22 + Math.floor(i / 3) * 7); },
   saege: g => realMill(g),
@@ -225,7 +227,7 @@ export function syncPeople(list, dt, t) {
   const seen = new Set();
   for (const p of list) {
     let e = people.get(p.id);
-    if (!e) { const m = makeWorker(p.outfit || OUTF[p.id % 5]); if (!m) continue; m.scale.setScalar(.6); scene.add(m); const back = new THREE.Group(); back.position.set(0, 15, 3.2); m.add(back); e = { m, back, good: null, tool: false }; people.set(p.id, e); }
+    if (!e) { const m = makeWorker(p.outfit || OUTF[p.id % 5]); if (!m) continue; m.scale.setScalar(.6); if (p.tint) m.traverse(o => { if (o.material && o.material.color && !o.material.userData.visor) o.material.color.set(p.tint); }); scene.add(m); const back = new THREE.Group(); back.position.set(0, 15, 3.2); m.add(back); e = { m, back, good: null, tool: false }; people.set(p.id, e); }
     seen.add(p.id); const m = e.m; m.visible = !p.hide;
     m.position.set(p.x, heightAt(p.x, p.z), p.z); m.rotation.y = p.a;
     if (e.good !== (p.carry || null)) { e.back.clear(); if (p.carry) e.back.add(carryMesh(p.carry)); e.good = p.carry || null; }
@@ -239,6 +241,7 @@ function toolModel(k) {
   if (k === "axe") { const a = axeModel(); if (a) return a; }
   const g = new THREE.Group(), wd = M("rough_wood", 0x8a6040), st = steel(0x8a9094);
   if (k === "rod") { add(g, new THREE.CylinderGeometry(.15, .3, 26, 5).translate(0, 13, 0), wd); const l = add(g, new THREE.CylinderGeometry(.03, .03, 16, 3).translate(0, -8, 0), new THREE.MeshBasicMaterial({ color: 0xeeeeee })); l.position.y = 26; }
+  else if (k === "sword") { add(g, new THREE.BoxGeometry(.5, 3.5, .8).translate(0, 1.7, 0), M("rough_wood", 0x3a2a1a)); add(g, new THREE.BoxGeometry(3.4, .5, .9).translate(0, 3.6, 0), steel(0xb0a060)); add(g, new THREE.BoxGeometry(.25, 13, 1.3).translate(0, 10.5, 0), steel(0xdfe4e6)); }
   else if (k === "saw") { add(g, new THREE.BoxGeometry(.6, 3, 1).translate(0, 1.5, 0), wd); add(g, new THREE.BoxGeometry(.2, 2.6, 9).translate(0, 2, 5), st); }
   else { add(g, new THREE.CylinderGeometry(.3, .3, 8, 6).translate(0, 4, 0), wd); add(g, new THREE.BoxGeometry(k === "pick" ? 7 : 3, 1.6, 1.6).translate(0, 8, 0), st); }
   return g;

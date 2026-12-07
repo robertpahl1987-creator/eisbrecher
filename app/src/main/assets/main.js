@@ -91,7 +91,7 @@ function canPlace(type, tx, ty) {
 // ================== Siedler ==================
 let P = [], pid = 1;
 function spawnSettler(x, z) { const p = { id: pid++, x, z, a: 0, sp: 0, job: "idle", carry: null, tgt: null, task: null, t: 0, work: false, hide: false, outfit: ["blau", "klassik", "foerster", "neon", "koenig"][pid % 5] }; P.push(p); return p; }
-function initSettlers() { const hq = B.find(b => b.type === "hq"); const [x, z] = hq ? bDoor(hq) : [WORLD / 2, WORLD / 2]; for (let i = 0; i < S.pop; i++) spawnSettler(x + rnd(-30, 30), z + rnd(0, 30)); }
+function initSettlers() { const hq = B.find(b => b.type === "hq"); const [x, z] = hq ? bDoor(hq) : [WORLD / 2, WORLD / 2]; for (let i = 0; i < S.pop; i++) { const p = spawnSettler(x + rnd(-30, 30), z + rnd(0, 30)); if (i < (S.soldiers || 0)) { p.job = "soldier"; p.hp = 10; p.outfit = "blau"; } } }
 const storages = () => B.filter(b => b.done && BDEF[b.type].store);
 function nearestStorage(x, z) { let best = null, bd = 1e9; for (const b of storages()) { const [dx, dz] = bDoor(b), d = dist(x, z, dx, dz); if (d < bd) { bd = d; best = b; } } return best; }
 // Bewegung mit einfachem Ausweichen um Wasser und Berge
@@ -233,7 +233,7 @@ function updateGrowth(dt) {
 // ================== Aufträge (Förster Hansen) ==================
 function missionDone(m) {
   if (m.k === "has") return doneB(m.b).length >= m.n; if (m.k === "pop") return S.pop >= m.n; if (m.k === "chain") return m.list.every(t => doneB(t).length > 0);
-  if (m.k === "stock") return stock(m.g) >= m.n; if (m.k === "made") return (S.made[m.g] || 0) >= m.n; return false;
+  if (m.k === "stock") return stock(m.g) >= m.n; if (m.k === "soldiers") return P.filter(p => p.job === "soldier").length >= m.n; if (m.k === "beat") return (S.beat || 0) >= m.n; if (m.k === "made") return (S.made[m.g] || 0) >= m.n; return false;
 }
 function checkMission() {
   const m = MISSIONS[S.mission]; if (!m || !missionDone(m)) return;
@@ -267,6 +267,62 @@ function updateCarts(dt) {
     else if (c.st === "weg") { const t = byUid(c.to) || nearestStorage(c.x, c.z); if (!t) continue; if (walk(c, ...bDoor(t), dt, 55)) { addStock(c.g, c.load); c.load = 0; c.st = "idle"; } }
   }
 }
+// ================== Militär: Raubritter, Soldaten, Kämpfe ==================
+let E = null, foes = [], fid = 500000, raidT = 0;
+function setupEnemy() {
+  if (!S.enemy) { // Burg so weit wie möglich vom Kontor entfernt auf freiem Gras
+    let best = null, bd = 0; for (let y = 4; y < N - 7; y += 2) for (let x = 4; x < N - 7; x += 2) { let ok = true; for (let yy = y; yy < y + 3 && ok; yy++) for (let xx = x; xx < x + 3; xx++) if (tileType(xx, yy) !== GRASS) { ok = false; break; } if (!ok) continue; let tc = 0; for (let yy = y - 2; yy < y + 5; yy++) for (let xx = x - 2; xx < x + 5; xx++) if (treeAt.has(tIdx(xx, yy))) tc++; const d = Math.hypot(x - HQ_TILE[0], y - HQ_TILE[1]) - tc * 1.5 - (x < 6 || y < 6 || x > N - 9 || y > N - 9 ? 15 : 0); if (d > bd) { bd = d; best = [x, y]; } }
+    S.enemy = { tx: best[0], ty: best[1], lvl: 1, alive: true, garrison: 4, beaten: 0 };
+  }
+  E = S.enemy; drawEnemy();
+}
+function drawEnemy() {
+  R.removeBuilding(999999); if (!E.alive) { R.setEnemyBorder([]); return; }
+  R.syncBuilding({ uid: 999999, type: "burg", tx: E.tx, ty: E.ty, done: true, prog: 1 });
+  const n0 = trees.length; trees = trees.filter(t => !(t.tx >= E.tx - 3 && t.tx < E.tx + 6 && t.ty >= E.ty - 3 && t.ty < E.ty + 7)); rocks = rocks.filter(r => !(r.tx >= E.tx - 2 && r.tx < E.tx + 5 && r.ty >= E.ty - 2 && r.ty < E.ty + 6)); if (trees.length !== n0) { reindex(); R.setTrees(trees); R.setRocks(rocks); }
+  const cells = [], r = 8, cx = E.tx + 1.5, cy = E.ty + 1.5; for (let a = 0; a < 6.283; a += .12) cells.push([(cx + Math.cos(a) * r) * T, (cy + Math.sin(a) * r) * T]); R.setEnemyBorder(cells);
+}
+const burgPos = () => [(E.tx + 1.5) * T, (E.ty + 3.4) * T];
+function trainSoldier(b) {
+  const f = pickFood(); if (stock("werkzeug") < 1 || !f || FOOD.reduce((a, g) => a + stock(g), 0) < 2) return toast("⛔ Du brauchst 1 🔨 und 2 Essen", 1.8);
+  const p = P.find(o => o.job === "idle"); if (!p) return toast("⛔ Kein freier Siedler", 1.8);
+  addStock("werkzeug", -1); addStock(f, -1); const f2 = pickFood(); if (f2) addStock(f2, -1);
+  p.job = "soldier"; p.hp = 10; p.outfit = "blau"; p.home = b.uid; S.soldiers = (S.soldiers || 0) + 1; snd("buy"); toast("⚔️ Ein Soldat ist bereit!", 1.5);
+}
+function attack() { const sol = P.filter(p => p.job === "soldier"); if (!sol.length) return toast("⛔ Keine Soldaten", 1.5); sol.forEach(p => p.order = "attack"); toast("⚔️ " + sol.length + " Soldaten ziehen zur Raubritter-Burg!", 2.5); say("Zum Angriff!"); }
+function spawnFoes(n, raid) { const [x, z] = burgPos(); for (let i = 0; i < n; i++) foes.push({ id: fid++, x: x + rnd(-20, 20), z: z + rnd(-5, 25), a: 0, sp: 0, hp: 8 + E.lvl * 2, raid, tgt: null }); }
+function fight(a, b, dt, dmg) { b.hp -= dmg * dt; a.work = true; a.a = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI; if (Math.random() < dt * 1.5) maybeSnd("crunch", a.x, a.z); }
+function updateMilitary(dt) {
+  if (!E) return;
+  // Raubritter-Überfälle ab 15 Siedlern
+  if (E.alive && S.pop >= 15) { raidT += dt; if (raidT > Math.max(150, 330 - E.lvl * 30)) { raidT = 0; const n = 2 + E.lvl + Math.floor(S.pop / 25); spawnFoes(n, true); toast("🏴 Die Raubritter greifen an! (" + n + ")", 3); say("Achtung! Die Raubritter kommen!"); vib([60, 40, 60]); } }
+  // Gegner bewegen: Überfall auf das nächste Gebäude
+  for (const f of foes) {
+    f.work = false; const mySol = P.filter(p => p.job === "soldier"); let enemy = null, ed = 70; for (const p of mySol) { const d = dist(f.x, f.z, p.x, p.z); if (d < ed) { ed = d; enemy = p; } }
+    if (enemy) { if (ed > 11) walk(f, enemy.x, enemy.z, dt, 36); else fight(f, enemy, dt, 1.6 + E.lvl * .2); continue; }
+    if (f.raid) { if (!f.tgt || !B.includes(f.tgt)) { let bb = null, bd2 = 1e9; for (const b of B) { const [x, z] = bCenter(b), d = dist(f.x, f.z, x, z); if (d < bd2) { bd2 = d; bb = b; } } f.tgt = bb; }
+      if (!f.tgt) continue; const [x, z] = bDoor(f.tgt); if (walk(f, x, z, dt, 34)) { f.work = true; f.tgt.dmg = (f.tgt.dmg || 0) + dt; if (f.tgt.dmg > 25) { const b = f.tgt; toast("🔥 " + BDEF[b.type].n + " wurde von Raubrittern zerstört!", 3); if (b.type === "hq") { b.dmg = 0; addStock("brett", -Math.floor(stock("brett") / 3)); addStock("stein", -Math.floor(stock("stein") / 3)); toast("💰 Die Raubritter plündern ein Drittel deiner Bretter und Steine!", 3); f.hp = 0; } else forceRemove(b); } } }
+    else { const [x, z] = burgPos(); walk(f, x, z, dt, 30); }
+  }
+  // eigene Soldaten: verteidigen, angreifen, sonst Wache am Kontor
+  for (const p of P) { if (p.job !== "soldier") continue; p.work = false; let foe = null, fd = p.order === "attack" ? 90 : 220; for (const f of foes) { const d = dist(p.x, p.z, f.x, f.z); if (d < fd && (p.order === "attack" || owned[tIdx(Math.floor(f.x / T), Math.floor(f.z / T))] || d < 60)) { fd = d; foe = f; } }
+    if (foe) { if (fd > 11) walk(p, foe.x, foe.z, dt, 40); else fight(p, foe, dt, 2.2 + (happy() ? .4 : 0)); continue; }
+    if (p.order === "attack" && E.alive) { const [x, z] = burgPos(); if (walk(p, x, z, dt, 38)) { // an der Burg: Besatzung kommt heraus
+        if (E.garrison > 0) { spawnFoes(Math.min(E.garrison, 3), false); E.garrison -= Math.min(E.garrison, 3); } else if (!foes.length) beatEnemy(); } continue; }
+    const k = B.find(b => b.uid === p.home) || B.find(b => b.type === "kaserne" && b.done) || B.find(b => b.type === "hq"); if (k) { const [x, z] = bDoor(k); walk(p, x + ((p.id * 31) % 50) - 25, z + 12 + ((p.id * 17) % 16), dt, 30); }
+  }
+  // Gefallene
+  for (const f of foes) if (f.hp <= 0) { f.dead = true; S.made.sieg = (S.made.sieg || 0) + 1; }
+  foes = foes.filter(f => !f.dead);
+  for (const p of P.filter(o => o.job === "soldier" && o.hp <= 0)) { P.splice(P.indexOf(p), 1); S.pop--; S.soldiers = Math.max(0, (S.soldiers || 0) - 1); toast("🪦 Ein Soldat ist gefallen", 1.5); }
+  if (E.alive && !foes.length && !P.some(p => p.order === "attack")) E.garrison = Math.min(4 + E.lvl * 2, E.garrison + dt * .02);
+}
+function beatEnemy() {
+  E.alive = false; E.beaten++; S.beat = (S.beat || 0) + 1; addStock("gold", 20 + E.lvl * 10); addStock("werkzeug", 5); P.forEach(p => { if (p.job === "soldier") p.order = null; });
+  snd("quest"); vib([50, 40, 50, 40, 120]); captain("Sieg! Die Raubritter sind vertrieben. Ihr Schatz gehört dir: " + (20 + E.lvl * 10) + " 🪙 und 5 🔨. Aber Vorsicht – irgendwann kommen sie stärker zurück.");
+  drawEnemy(); setTimeout(() => { E.alive = true; E.lvl++; E.garrison = 4 + E.lvl * 2; drawEnemy(); toast("🏴 Die Raubritter haben ihre Burg wieder aufgebaut – stärker als zuvor!", 3); }, 600000 / Math.max(1, S.speed || 1));
+}
+function forceRemove(b) { for (const p of P) if (p.task && (p.task.b === b.uid || p.task.to === b.uid || p.task.from === b.uid)) freeSettler(p); fields = fields.filter(f => f.farm !== b.uid); R.setFields(fields); B = B.filter(o => o !== b); reindex(); R.removeBuilding(b.uid); if (BDEF[b.type].terr) calcTerritory(); if (sel === b) select(null); }
 // ================== Platzieren & Auswählen ==================
 let placing = null, sel = null;
 function startPlace(type) {
@@ -296,8 +352,8 @@ function statusOf(b) {
 function renderInfo() {
   const el = $("info"); if (!sel || !B.includes(sel)) { el.classList.remove("on"); return; } const b = sel, d = BDEF[b.type], s = statusOf(b);
   const io = d.in ? Object.keys(d.in).map(g => g === "food" ? "🍽️ " + FOOD.reduce((a, f) => a + (b.inp[f] || 0), 0) : GOODS[g].ic + " " + (b.inp[g] || 0)).join(" ") + " → " : "";
-  el.innerHTML = `<div class="ih"><b>${d.ic} ${d.n}</b><button id="infoX">✕</button></div><div class="is">${s.ic} ${s.t}</div><small>${d.desc}</small>${d.out ? `<div class="is">${io}${GOODS[d.out].ic} ${b.out} / ${outCap}</div>` : ""}${b.type !== "hq" ? `<button class="buy red" id="infoDel">🧨 Abreißen</button>` : ""}`;
-  el.classList.add("on"); $("infoX").onclick = () => select(null); if ($("infoDel")) $("infoDel").onclick = () => demolish(b);
+  el.innerHTML = `<div class="ih"><b>${d.ic} ${d.n}</b><button id="infoX">✕</button></div><div class="is">${s.ic} ${s.t}</div><small>${d.desc}</small>${d.out ? `<div class="is">${io}${GOODS[d.out].ic} ${b.out} / ${outCap}</div>` : ""}${b.type === "kaserne" && b.done ? `<div class="is">⚔️ ${P.filter(p => p.job === "soldier").length} Soldaten · 🏴 Raubritter Stufe ${E.lvl}${E.alive ? " · Besatzung " + Math.ceil(E.garrison) : " · vertrieben"}</div><div style="display:flex;gap:6px"><button class="buy" id="infoTrain">🪖 Soldat ausbilden<br><small>1🔨 + 2🍽️</small></button><button class="buy red" id="infoAtk" ${E.alive ? "" : "disabled"}>⚔️ Angreifen</button></div>` : ""}${b.type !== "hq" ? `<button class="buy red" id="infoDel">🧨 Abreißen</button>` : ""}`;
+  el.classList.add("on"); $("infoX").onclick = () => select(null); if ($("infoDel")) $("infoDel").onclick = () => demolish(b); if ($("infoTrain")) $("infoTrain").onclick = () => { trainSoldier(b); renderInfo(); }; if ($("infoAtk")) $("infoAtk").onclick = () => attack();
 }
 function demolish(b) {
   if (!confirm(BDEF[b.type].n + " wirklich abreißen? Du bekommst die Hälfte der Baustoffe zurück.")) return;
@@ -441,7 +497,7 @@ async function boot() {
   const ok = await ensurePak(lb, lt);
   if (ok) await R.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k", tex4k: has4k() && S.tex === "4kb" ? "boden" : has4k() && S.tex === "4ka" ? "alles" : null });
   R.init($("gl"), S.gfx); onResize(); R.buildTerrain(map);
-  loadBuildings(); calcTerritory(); initLife(R.getScene(), R.heightAt, (x, z) => tileType(Math.floor(x / T), Math.floor(z / T)) === GRASS); drawRoads(roads, wear); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
+  loadBuildings(); calcTerritory(); initLife(R.getScene(), R.heightAt, (x, z) => tileType(Math.floor(x / T), Math.floor(z / T)) === GRASS); drawRoads(roads, wear); setupEnemy(); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
   const hq = B.find(b => b.type === "hq"); if (S.cam) R.setCam(S.cam); else if (hq) { const [x, z] = bCenter(hq); R.setCam({ x, z: z + 40, d: 560, yaw: 0 }); }
   const ls = $("loading"); if (ls) ls.remove();
   setOpts({ sound: S.sound, music: S.music }); if (IS_TEST) $("testTag").style.display = "block";
@@ -462,7 +518,7 @@ async function ensurePak(lb, lt) {
     ask((have ? "🌲 Neues Grafik-Paket verfügbar!" : "🌲 Einmalig das Grafik-Paket laden") + "<br><small>ca. 160 MB · WLAN empfohlen · danach offline spielbar" + (free < 500 ? "<br>⚠️ Nur noch " + free + " MB frei" : "") + "</small>");
   });
 }
-function toolOf(p) { if (!p.work) return null; if (p.job === "build") return "hammer"; if (p.job !== "work") return null; const t = (byUid(p.task.b) || {}).type; return { holzf: "axe", fischer: "rod", stein: "pick", saege: "saw", schmiede: "hammer", schreiner: "saw", jaeger: null, foerster: "pick", hof: "pick" }[t] || null; }
+function toolOf(p) { if (p.job === "soldier" || p.job === "foe") return "sword"; if (!p.work) return null; if (p.job === "build") return "hammer"; if (p.job !== "work") return null; const t = (byUid(p.task.b) || {}).type; return { holzf: "axe", fischer: "rod", stein: "pick", saege: "saw", schmiede: "hammer", schreiner: "saw", jaeger: null, foerster: "pick", hof: "pick" }[t] || null; }
 function onResize() { R.resize(innerWidth, innerHeight); }
 addEventListener("resize", onResize);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
@@ -475,7 +531,8 @@ function loop(now) {
   jobT += dtR; if (jobT > .3) { jobT = 0; assignJobs(); }
   for (const b of B) if (!b.done && b.builder && !P.find(p => p.id === b.builder)) b.builder = null;
   for (const b of B) if (b.worker && !P.find(p => p.id === b.worker)) b.worker = null;
-  for (const p of P) { if (p.job === "carry") updateCarrier(p, dt); else if (p.job === "build") updateBuilder(p, dt); else if (p.job === "work") updateWorker(p, dt); else updateIdle(p, dt); }
+  for (const p of P) { if (p.job === "carry") updateCarrier(p, dt); else if (p.job === "build") updateBuilder(p, dt); else if (p.job === "work") updateWorker(p, dt); else if (p.job === "idle") updateIdle(p, dt); }
+  updateMilitary(dt);
   updatePeople(dtR); updateGrowth(dtR); updateWeather(dtR); updateCarts(dt);
   roadT += dtR; if (roadT > 4) { roadT = 0; drawRoads(roads, wear); }
   slowT += dtR; if (slowT > 1) { slowT = 0; checkMission(); if (sel) renderInfo(); }
@@ -483,8 +540,8 @@ function loop(now) {
   const ph = ((S.time + S.dayOffset) % DAY) / DAY;
   const nightLv = Math.max(0, Math.min(1, (Math.sin((ph - .25) * 6.283) * -1 - .25) * 1.6));
   // Siedler in Kameranähe darstellen (max. 90)
-  const c = R.camState(); const vis = P.filter(p => !p.hide).sort((a, b) => dist(a.x, a.z, c.x, c.z) - dist(b.x, b.z, c.x, c.z)).slice(0, 90);
-  R.syncPeople(vis.map(p => ({ id: p.id, x: p.x, z: p.z, a: p.a, sp: p.sp, carry: p.carry, work: p.work, tool: toolOf(p), outfit: p.outfit })), dtR, now / 1000);
+  const c = R.camState(); const vis = P.filter(p => !p.hide).concat(foes.map(f => ({ ...f, carry: null, job: "foe", tint: 0xff7a7a, outfit: "foerster" }))).sort((a, b) => dist(a.x, a.z, c.x, c.z) - dist(b.x, b.z, c.x, c.z)).slice(0, 90);
+  R.syncPeople(vis.map(p => ({ id: p.id, x: p.x, z: p.z, a: p.a, sp: p.sp, carry: p.carry, work: p.work, tool: toolOf(p), outfit: p.outfit, tint: p.tint })), dtR, now / 1000);
   syncCarts(C.map(c => ({ id: c.id, x: c.x, z: c.z, a: c.a, sp: c.sp, load: c.load, col: c.g ? parseInt(GOODS[c.g].col.slice(1), 16) : 0 })), dtR);
   syncKids(B.filter(b => b.type === "wohn" && b.done).map(b => { const [x, z] = bCenter(b); return { x, z }; }), dtR, now / 1000, nightLv); updateLife(dtR, now / 1000, seasonIdx(), nightLv);
   R.render({ t: now / 1000, dt: dtR, night: nightLv, rain: rain > 0 && seasonIdx() !== 3, flash });
@@ -492,5 +549,5 @@ function loop(now) {
   if (toastT > 0) { toastT -= dtR; if (toastT <= 0) $("toast").classList.remove("on"); }
   fpsA += dtR; fpsN++; if (fpsA > 1) { $("fps").textContent = Math.round(fpsN / fpsA) + " fps · " + P.length + " Siedler"; fpsA = 0; fpsN = 0; }
 }
-window.G = { get S() { return S; }, capacity, pickFood, happy, get growT() { return growT; }, R, B: () => B, P: () => P, testAction, startPlace, endPlace, tap, get placing() { return placing; } };
+window.G = { get S() { return S; }, get E() { return E; }, get foes() { return foes; }, attack, trainSoldier, capacity, pickFood, happy, get growT() { return growT; }, R, B: () => B, P: () => P, testAction, startPlace, endPlace, tap, get placing() { return placing; } };
 boot();

@@ -42,11 +42,13 @@ export const BDEF = {
   schreiner:{ n: "Schreinerei",   ic: "🪑", size: 2, cost: { brett: 4, stein: 3 }, worker: "klassik", in: { brett: 2 }, out: "moebel", t: 16, unlock: 30, desc: "Baut Möbel aus Brettern – begehrt beim Händler." },
   markt:    { n: "Marktplatz",    ic: "⚖️", size: 3, cost: { brett: 6, stein: 6, werkzeug: 2 }, worker: "koenig", in: { moebel: 1 }, out: "gold", t: 20, unlock: 30, desc: "Händler kaufen Möbel gegen Goldtaler." },
   fuhrhof:  { n: "Fuhrhof",       ic: "🐴", size: 2, cost: { brett: 5, stein: 3, werkzeug: 1 }, carts: 2, unlock: 25, desc: "2 Pferdekarren bringen je 4 Waren auf einmal zu weit entfernten Lagern." },
+  kaserne:  { n: "Kaserne",       ic: "⚔️", size: 2, cost: { brett: 5, stein: 6, werkzeug: 2 }, unlock: 15, barracks: true, desc: "Bildet Soldaten aus (je 1 🔨 + 2 Essen). Soldaten verteidigen dein Gebiet und greifen die Raubritter an." },
   lager:    { n: "Lagerhaus",     ic: "📦", size: 2, cost: { brett: 4, stein: 2 }, store: true, desc: "Zweites Lager – kurze Wege für deine Träger." },
   turm:     { n: "Wachturm",      ic: "🗼", size: 1, cost: { brett: 3, stein: 5 }, terr: 7, desc: "Vergrößert dein Gebiet." },
+  burg:     { n: "Raubritter-Burg", ic: "🏴", size: 3, cost: {}, desc: "Hier hausen die Raubritter.", noBuild: true },
   kirche:   { n: "Kapelle",       ic: "⛪", size: 2, cost: { brett: 8, stein: 10, gold: 5 }, unlock: 40, happy: 1, desc: "Macht deine Siedler froh: alle arbeiten 20 % schneller." }
 };
-export const BUILD_ORDER = ["road", "wohn", "holzf", "foerster", "saege", "stein", "fischer", "jaeger", "lager", "turm", "hof", "muehle", "baecker", "koehler", "mine", "schmiede", "fuhrhof", "schreiner", "markt", "kirche"];
+export const BUILD_ORDER = ["road", "wohn", "holzf", "foerster", "saege", "stein", "fischer", "jaeger", "lager", "turm", "hof", "muehle", "baecker", "koehler", "mine", "schmiede", "kaserne", "fuhrhof", "schreiner", "markt", "kirche"];
 export const SEASONS = [["🌸", "Frühling"], ["☀️", "Sommer"], ["🍂", "Herbst"], ["❄️", "Winter"]];
 export const SEASON_LEN = 360;
 export const BUILD_TIME = 2.5; // Sekunden je Baustoff
@@ -72,6 +74,8 @@ export const MISSIONS = [
   { t: "Erreiche 30 Siedler.", k: "pop", n: 30, r: { brett: 15 } },
   { t: "Baue Schreinerei und Marktplatz.", k: "chain", list: ["schreiner", "markt"], r: { werkzeug: 3 } },
   { t: "Verdiene 25 Goldtaler.", k: "made", g: "gold", n: 25, r: { brot: 15 } },
+  { t: "Baue eine Kaserne und bilde 5 Soldaten aus.", k: "soldiers", n: 5, r: { werkzeug: 4 } },
+  { t: "Besiege die Raubritter-Burg!", k: "beat", n: 1, r: { gold: 30 } },
   { t: "Baue eine Kapelle.", k: "has", b: "kirche", n: 1, r: { gold: 10 } },
   { t: "Erreiche 60 Siedler – eine echte Kleinstadt!", k: "pop", n: 60, r: { gold: 20 } },
   { t: "Erreiche 100 Siedler.", k: "pop", n: 100, r: { gold: 40 } }
