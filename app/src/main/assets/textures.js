@@ -141,3 +141,58 @@ export function flagTex() {
   g.fillRect(0, 0, 256, 10); g.fillRect(0, 150, 256, 10);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+
+// ================== Waldbaron-Texturen ==================
+// Waldboden: Gras mit Moos, Nadeln und Laub
+export function grassTex(seed = 101) {
+  const k = "grass" + seed; if (cache[k]) return cache[k];
+  const N = 512, n1 = fbm(N, seed, 6, 4), n2 = fbm(N, seed + 1, 4, 16);
+  const col = colorFrom(N, i => { const v = .75 + n1[i] * .45 - n2[i] * .15; return [150 * v, 190 * v, 110 * v]; });
+  const g = col.getContext("2d"), R = mul(seed + 5);
+  for (let k2 = 0; k2 < 2600; k2++) { const x = R() * N, y = R() * N, a = R() * 6.28, l = 3 + R() * 6; g.strokeStyle = R() < .5 ? `rgba(40,80,20,${.25 + R() * .3})` : `rgba(200,230,140,${.15 + R() * .25})`; g.lineWidth = .8 + R(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let k2 = 0; k2 < 120; k2++) { g.fillStyle = `rgba(${120 + R() * 60},${70 + R() * 40},20,.35)`; g.beginPath(); g.ellipse(R() * N, R() * N, 2 + R() * 3, 1 + R() * 2, R() * 3, 0, 6.28); g.fill(); }
+  const h = new Float32Array(N * N); for (let i = 0; i < h.length; i++) h[i] = n1[i] + n2[i] * .6;
+  return (cache[k] = { map: toTex(col), normal: toTex(normalFrom(h, N, 5), false) });
+}
+// Erdweg
+export function dirtTex() {
+  if (cache.dirt) return cache.dirt;
+  const N = 512, n1 = fbm(N, 131, 6, 4), n2 = fbm(N, 132, 3, 24);
+  const col = colorFrom(N, i => { const v = .7 + n1[i] * .4 + n2[i] * .1; return [140 * v, 105 * v, 70 * v]; });
+  const g = col.getContext("2d"), R = mul(133);
+  for (let k = 0; k < 400; k++) { const v = 90 + R() * 80; g.fillStyle = `rgba(${v},${v * .9},${v * .8},.6)`; g.beginPath(); g.arc(R() * N, R() * N, .8 + R() * 2.4, 0, 6.28); g.fill(); }
+  const h = new Float32Array(N * N); for (let i = 0; i < h.length; i++) h[i] = n1[i] + n2[i];
+  return (cache.dirt = { map: toTex(col), normal: toTex(normalFrom(h, N, 7), false) });
+}
+// Baumrinde (Graustufen, wird mit der Holzfarbe multipliziert); birke = weiß mit schwarzen Streifen
+export function barkTex(birke = false) {
+  const k = "bark" + birke; if (cache[k]) return cache[k];
+  const N = 256, n = fbm(N, birke ? 141 : 142, 5, 4), h = new Float32Array(N * N);
+  const col = colorFrom(N, i => { const x = i % N, y = (i / N) | 0; const furrow = birke ? 0 : Math.abs(Math.sin(x / N * 6.283 * 9 + n[i] * 6)); h[i] = birke ? n[i] : 1 - furrow * .8 + n[i] * .3; const v = birke ? 235 + n[i] * 20 : 120 + (1 - furrow) * 110 + n[i] * 30; return [v, v, v]; });
+  if (birke) { const g = col.getContext("2d"), R = mul(9); for (let q = 0; q < 40; q++) { g.fillStyle = `rgba(20,20,20,${.5 + R() * .4})`; const y = R() * N; g.fillRect(R() * N, y, 8 + R() * 30, 1.5 + R() * 3); } }
+  return (cache[k] = { map: toTex(col), normal: toTex(normalFrom(h, N, 6), false) });
+}
+// Laub / Nadeln (Graustufen-Struktur für die Baumkronen)
+export function leafTex() {
+  if (cache.leaf) return cache.leaf;
+  const N = 256, n = fbm(N, 151, 5, 8), R = mul(152);
+  const col = colorFrom(N, i => { const v = 170 + n[i] * 85; return [v, v, v]; });
+  const g = col.getContext("2d"); for (let k = 0; k < 900; k++) { const v = R() < .5 ? 90 : 255; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); g.ellipse(R() * N, R() * N, 2 + R() * 3, 1 + R() * 1.5, R() * 3, 0, 6.28); g.fill(); }
+  const px = g.getImageData(0, 0, N, N).data, h = new Float32Array(N * N); for (let i = 0; i < h.length; i++) h[i] = px[i * 4] / 255;
+  return (cache.leaf = { map: toTex(col), normal: toTex(normalFrom(h, N, 4), false) });
+}
+// Karohemd
+export function plaidTex(c1, c2) {
+  const k = "plaid" + c1 + c2; if (cache[k]) return cache[k];
+  const c = canvas(128), g = c.getContext("2d"); g.fillStyle = c1; g.fillRect(0, 0, 128, 128);
+  g.globalAlpha = .55; g.fillStyle = c2; for (let i = 0; i < 128; i += 32) { g.fillRect(i, 0, 12, 128); g.fillRect(0, i, 128, 12); }
+  g.globalAlpha = .25; g.fillStyle = "#fff"; for (let i = 16; i < 128; i += 32) { g.fillRect(i, 0, 2, 128); g.fillRect(0, i, 128, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return (cache[k] = t);
+}
+// Schnittfläche eines Stamms mit Jahresringen
+export function ringsTex(end) {
+  const k = "rings" + end; if (cache[k]) return cache[k];
+  const c = canvas(128), g = c.getContext("2d"); g.fillStyle = end; g.fillRect(0, 0, 128, 128);
+  for (let r = 4; r < 64; r += 4 + Math.random() * 3) { g.strokeStyle = `rgba(90,50,20,${.25 + Math.random() * .25})`; g.lineWidth = 1 + Math.random(); g.beginPath(); g.arc(64 + Math.random() * 2, 64 + Math.random() * 2, r, 0, 6.28); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (cache[k] = t);
+}

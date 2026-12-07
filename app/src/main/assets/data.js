@@ -1,4 +1,4 @@
-// ================== Spieldaten: Eisbrecher-König ==================
+// ================== Spieldaten: Waldbaron ==================
 export const fmt = n => {
   n = Math.floor(n);
   const u = [[1e12, " Bio"], [1e9, " Mrd"], [1e6, " Mio"], [1e3, " Tsd"]];
@@ -6,109 +6,80 @@ export const fmt = n => {
   return String(n);
 };
 
+// Holzarten (Stämme). col = Rinde, end = Schnittfläche
 export const ITEMS = {
-  wasser:  { name: "Eiswasser",       val: 3,       col: "#81d4fa" },
-  fisch:   { name: "Polarfisch",      val: 8,       col: "#ffab91" },
-  kristall:{ name: "Eiskristall",     val: 38,      col: "#80deea" },
-  stein:   { name: "Polarstein",      val: 160,     col: "#b388ff" },
-  fossil:  { name: "Ammonit",         val: 720,     col: "#d7ccc8" },
-  zahn:    { name: "Mammutzahn",      val: 2100,    col: "#fff8e1" },
-  gold:    { name: "Wikingergold",    val: 8500,    col: "#ffd54f" },
-  krone:   { name: "Runenkrone",      val: 26000,   col: "#ff8a65" },
-  obsidian:{ name: "Obsidian",        val: 90000,   col: "#7e57c2" },
-  lava:    { name: "Lavaperle",       val: 260000,  col: "#ff7043" },
-  relikt:  { name: "Atlantis-Relikt", val: 900000,  col: "#4dd0e1" },
-  orichalk:{ name: "Orichalkum",      val: 2800000, col: "#ffab40" }
+  kiefer:   { name: "Kiefernstamm",    val: 4,     col: "#8d5a2b", end: "#e8c28a" },
+  birke:    { name: "Birkenstamm",     val: 12,    col: "#eeeeee", end: "#f3dfb6" },
+  eiche:    { name: "Eichenstamm",     val: 45,    col: "#5d4037", end: "#d7a86e" },
+  fichte:   { name: "Fichtenstamm",    val: 150,   col: "#6d4c41", end: "#f0d29a" },
+  mammut:   { name: "Mammutbaum-Holz", val: 700,   col: "#8e3b1f", end: "#d9824f" },
+  mahagoni: { name: "Mahagoni",        val: 3000,  col: "#4e1f12", end: "#a0442a" },
+  kristall: { name: "Kristallholz",    val: 15000, col: "#7e57c2", end: "#e1bee7" }
 };
-
-// sky = Himmel/Nebel, sea = Meeresfarbe (tief, flach)
+// Wälder (Zonen)
 export const ZONES = [
-  { name: "Packeis-Bucht",    hp: 12,     cost: 0,        sea: ["#0e5d93", "#2a8cc7"], sky: "#bfe3f7", ice: ["#f7fcff", "#b9e4fb", "#4fa8dc"], items: [["wasser", 7], ["fisch", 3]], drop: [1, 2], bergs: 4 },
-  { name: "Gletscherfjord",   hp: 60,     cost: 3000,     sea: ["#0b4f6b", "#1f7f9e"], sky: "#cfe9f2", ice: ["#f6feff", "#c4f0f8", "#6cc3dc"], items: [["wasser", 4], ["kristall", 5], ["fisch", 2]], drop: [1, 3], bergs: 6, fjord: true },
-  { name: "Nordlicht-Meer",   hp: 300,    cost: 60000,    sea: ["#06243d", "#0d3a5e"], sky: "#0b1d33", ice: ["#e6f7ff", "#a7d8f0", "#5a93c2"], items: [["kristall", 4], ["stein", 5]], drop: [1, 3], bergs: 5, night: true },
-  { name: "Mammut-Graben",    hp: 1500,   cost: 1200000,  sea: ["#163f4c", "#2b6575"], sky: "#c9d6db", ice: ["#f5f9fa", "#d0e1e6", "#86a9b5"], items: [["stein", 3], ["fossil", 5], ["zahn", 2]], drop: [1, 3], bergs: 7 },
-  { name: "Ewiges Eis",       hp: 8000,   cost: 25000000, sea: ["#081c2b", "#123447"], sky: "#0a1626", ice: ["#ffffff", "#d5e6f7", "#7d9fc9"], items: [["zahn", 3], ["gold", 5], ["krone", 1]], drop: [2, 3], bergs: 8, night: true, boss: true },
-  { name: "Vulkaninsel",      hp: 45000,  cost: 6e8,      sea: ["#1d1010", "#3b2422"], sky: "#5a3a32", ice: ["#e8e0dc", "#9e8c86", "#4e3b35"], items: [["gold", 2], ["obsidian", 5], ["lava", 2]], drop: [2, 3], bergs: 7, lava: true, needBoss: true },
-  { name: "Versunkene Stadt", hp: 250000, cost: 1.5e10,   sea: ["#03474f", "#0e8c96"], sky: "#bdf2ef", ice: ["#e0fffb", "#b2fff0", "#4db6ac"], items: [["lava", 2], ["relikt", 5], ["orichalk", 2]], drop: [2, 3], bergs: 6, ruins: true }
+  { name: "Kiefernwald",           wood: "kiefer",   hp: 10,     cost: 0,      style: "kiefer",   ground: "#5d8a3c", leaf: ["#2e5d27", "#3b7a32"], sky: "#cfe8f5", logs: [2, 3] },
+  { name: "Birkenhain",            wood: "birke",    hp: 45,     cost: 2500,   style: "birke",    ground: "#6a9a45", leaf: ["#7cb342", "#9ccc65"], sky: "#d6eef7", logs: [2, 3] },
+  { name: "Herbstwald",            wood: "eiche",    hp: 220,    cost: 50000,  style: "eiche",    ground: "#7a7a3a", leaf: ["#e65100", "#ffb300", "#c62828", "#a1887f"], sky: "#f3e3c8", logs: [2, 4] },
+  { name: "Verschneiter Bergwald", wood: "fichte",   hp: 1000,   cost: 1e6,    style: "fichte",   ground: "#e8eef2", leaf: ["#1b4d2b", "#24603a"], sky: "#dde7ee", logs: [3, 4], snow: true },
+  { name: "Mammutbaum-Tal",        wood: "mammut",   hp: 6000,   cost: 2.5e7,  style: "mammut",   ground: "#5f7d3a", leaf: ["#2f5a2a", "#3f6f33"], sky: "#d9e9e0", logs: [4, 6], big: true },
+  { name: "Tropischer Regenwald",  wood: "mahagoni", hp: 30000,  cost: 6e8,    style: "tropen",   ground: "#3f7a2c", leaf: ["#1b5e20", "#2e7d32", "#388e3c"], sky: "#c8e6c9", logs: [3, 5] },
+  { name: "Kristallwald",          wood: "kristall", hp: 150000, cost: 1.5e10, style: "kristall", ground: "#4a3f6b", leaf: ["#b388ff", "#80deea", "#ea80fc"], sky: "#2a2350", logs: [3, 5], night: true }
 ];
-// Goldene Schätze: einer pro Zone, 50-mal so viel wert wie der beste Fund der Zone
-ZONES.forEach((z, i) => {
-  const best = Math.max(...z.items.map(x => ITEMS[x[0]].val));
-  ITEMS["schatz" + i] = { name: "Schatz: " + z.name, val: best * 50, col: "#ffd54f", zone: i };
-});
-
-export const ALBUM = [
-  { name: "Packeis-Bucht", items: ["wasser", "fisch"] }, { name: "Gletscherfjord", items: ["kristall"] }, { name: "Nordlicht-Meer", items: ["stein"] },
-  { name: "Mammut-Graben", items: ["fossil", "zahn"] }, { name: "Ewiges Eis", items: ["gold", "krone"] }, { name: "Vulkaninsel", items: ["obsidian", "lava"] },
-  { name: "Versunkene Stadt", items: ["relikt", "orichalk"] }, { name: "Goldene Schätze", items: ZONES.map((z, i) => "schatz" + i) }
+// Werkzeuge (Werkstatt)
+export const TOOLS = [
+  { name: "Axt",              mult: 1,   cost: 0,     ic: "🪓", desc: "Gute alte Handarbeit" },
+  { name: "Bügelsäge",        mult: 2.5, cost: 1200,  ic: "🪚", desc: "Sägt sauber und schneller" },
+  { name: "Kettensäge",       mult: 7,   cost: 25000, ic: "⛓️", desc: "Laut, schnell, stark" },
+  { name: "Profi-Kettensäge", mult: 20,  cost: 1.5e6, ic: "🔧", desc: "Für die dicksten Stämme" },
+  { name: "Laser-Säge",       mult: 60,  cost: 1.2e8, ic: "🔦", desc: "Schneidet sogar Kristallholz" }
 ];
-export const albumGoal = t => t.startsWith("schatz") ? 3 : 100;
-
+// Ausbau-Stufen
 export const UPS = {
-  bug:    { ic: "🔨", name: "Eisbrecher-Bug", desc: "Bricht Eis schneller",                 base: 25,  g: 1.35, max: 80, eff: l => 12 * Math.pow(1.22, l), show: v => fmt(v) + " Schaden/s" },
-  motor:  { ic: "⚙️", name: "Motor",          desc: "Schiff fährt schneller",               base: 40,  g: 1.55, max: 20, eff: l => 150 + 14 * l,             show: v => Math.round(v) + " km/h" },
-  cargo:  { ic: "📦", name: "Laderaum",       desc: "Mehr Funde pro Fahrt",                 base: 30,  g: 1.42, max: 45, eff: l => 8 + 4 * l,                show: v => v + " Plätze" },
-  magnet: { ic: "🦾", name: "Greifarm",       desc: "Sammelt Funde von weiter weg",         base: 60,  g: 1.6,  max: 20, eff: l => 45 + 8 * l,               show: v => v + " m Reichweite" },
-  fabrik: { ic: "⚙️", name: "Fließband",      desc: "Station verarbeitet schneller",        base: 50,  g: 1.5,  max: 40, eff: l => 1.2 + 0.6 * l,            show: v => v.toFixed(1).replace(".", ",") + " Funde/s" },
-  wert:   { ic: "💎", name: "Veredelung",     desc: "Funde bringen mehr Geld",              base: 100, g: 1.45, max: 60, eff: l => 1 + 0.35 * l,             show: v => "x" + v.toFixed(2).replace(".", ",") },
-  drohnen:{ ic: "🛸", name: "Drohnen-Crew",   desc: "Drohnen brechen Eis – auch offline",   base: 500, g: 3.0,  max: 10, eff: l => l,                       show: v => v + " Drohnen" }
+  kraft:   { ic: "💪", name: "Kraft",             desc: "Mehr Schaden beim Fällen",           base: 25,  g: 1.35, max: 80, eff: l => 10 * Math.pow(1.22, l), show: v => fmt(v) + " Schaden/s" },
+  ruck:    { ic: "🎒", name: "Rucksack",          desc: "Mehr Stämme tragen",                 base: 30,  g: 1.42, max: 45, eff: l => 6 + 3 * l,               show: v => v + " Stämme" },
+  schuhe:  { ic: "🥾", name: "Sicherheitsschuhe", desc: "Schneller laufen",                   base: 40,  g: 1.55, max: 20, eff: l => 70 + 6 * l,              show: v => Math.round(v) + " Tempo" },
+  keil:    { ic: "🔨", name: "Spaltkeil",         desc: "Chance auf extra Stämme",            base: 60,  g: 1.6,  max: 20, eff: l => l * 5,                   show: v => v + " % Chance" },
+  saege:   { ic: "⚙️", name: "Sägewerk-Tempo",    desc: "Sägewerk verarbeitet schneller",     base: 50,  g: 1.5,  max: 40, eff: l => 1.2 + .6 * l,             show: v => v.toFixed(1).replace(".", ",") + " Stämme/s" },
+  wert:    { ic: "💎", name: "Holzqualität",      desc: "Mehr Geld pro Stamm",                base: 100, g: 1.45, max: 60, eff: l => 1 + .35 * l,             show: v => "x" + v.toFixed(2).replace(".", ",") },
+  arbeiter:{ ic: "👷", name: "Waldarbeiter",      desc: "Helfer fällen Bäume – auch offline", base: 500, g: 3.0,  max: 10, eff: l => l,                       show: v => v + " Arbeiter" }
 };
-
+// Fahrzeuge (Fahrzeughalle)
+export const VEHICLES = [
+  { id: "fuss",      name: "Zu Fuß",                cost: 0,     cap: 1,   speed: 1,    chop: 1,   mag: 1,   ic: "🚶", desc: "Mit Werkzeug und Rucksack" },
+  { id: "karre",     name: "Schubkarre",            cost: 800,   cap: 1.7, speed: .95,  chop: 1,   mag: 1.1, ic: "🛒", desc: "Mehr Platz für Stämme" },
+  { id: "quad",      name: "Quad mit Anhänger",     cost: 15000, cap: 2.6, speed: 1.7,  chop: 1,   mag: 1.2, ic: "🏍️", desc: "Flott durch den Wald" },
+  { id: "traktor",   name: "Traktor mit Holzzange", cost: 2.5e5, cap: 4,   speed: 1.35, chop: 1.6, mag: 1.4, ic: "🚜", desc: "Stark und robust" },
+  { id: "forwarder", name: "Forwarder",             cost: 4e6,   cap: 7,   speed: 1.4,  chop: 2,   mag: 2.2, ic: "🚛", desc: "Der Kran sammelt Stämme von weit her" },
+  { id: "harvester", name: "Harvester",             cost: 9e7,   cap: 6,   speed: 1.25, chop: 8,   mag: 1.6, ic: "🦾", desc: "Fällt ganze Bäume in Sekunden" },
+  { id: "heli",      name: "Holz-Hubschrauber",     cost: 4e9,   cap: 12,  speed: 2.3,  chop: 10,  mag: 3,   ic: "🚁", desc: "Fliegt über die Baumkronen", fly: true }
+];
+// Hallen & Gebäude (Position auf dem Holzplatz)
 export const BUILD = {
-  kran:      { ic: "🏗️", name: "Hafenkran",     desc: "Entlädt 3× schneller, größere Anlegezone",           cost: 8000 },
-  fabrik2:   { ic: "🏭", name: "Zweite Fabrik", desc: "Doppelte Verarbeitung",                              cost: 20000 },
-  lager:     { ic: "🏬", name: "Großlager",     desc: "Drohnen verdienen bis zu 24 h offline (statt 8 h)",  cost: 50000 },
-  leuchtturm:{ ic: "🗼", name: "Leuchtturm",    desc: "Turbo lädt doppelt so schnell, Licht in der Nacht",  cost: 150000 },
-  handel:    { ic: "🏦", name: "Handelshaus",   desc: "+25 % Geld für alle Funde",                          cost: 1000000 },
-  fabrik3:   { ic: "🏭", name: "Dritte Fabrik", desc: "Dreifache Verarbeitung",                             cost: 2000000, need: "fabrik2" },
-  exportkai: { ic: "🚢", name: "Export-Kai",    desc: "Frachtschiffe legen an – volle Ladung = Bonus",       cost: 12000 },
-  forscher:  { ic: "🔭", name: "Polarforscher-Basis", desc: "Forscher bestellen Funde gegen Belohnung",      cost: 30000 },
-  labor:     { ic: "🧪", name: "Forschungslabor", desc: "Erforsche dauerhafte Verbesserungen",             cost: 75000 }
+  garage:    { ic: "🚜", name: "Fahrzeughalle", desc: "Schaltet Fahrzeuge frei",                               cost: 600,   x: 380,  y: 1905 },
+  lager:     { ic: "🏬", name: "Lagerhalle",    desc: "Waldarbeiter verdienen bis 24 h offline (statt 8 h)",  cost: 2000,  x: 215,  y: 1840 },
+  hobel:     { ic: "🪵", name: "Hobelwerk",     desc: "Bretter werden glatt gehobelt: x1,5 Geld",             cost: 12000, x: 835,  y: 1840 },
+  rampe:     { ic: "🚚", name: "Lkw-Rampe",     desc: "Holz-Lkws holen Ware ab – volle Ladung = Bonus",       cost: 25000, x: 1085, y: 1760 },
+  baumschule:{ ic: "🌱", name: "Baumschule",    desc: "Bäume wachsen 3× schneller nach, ⭐ fürs Aufforsten",  cost: 40000, x: 140,  y: 1960 },
+  schreiner: { ic: "🪑", name: "Schreinerei",   desc: "Aus Brettern werden Möbel: x2,5 Geld",                 cost: 1.5e5, x: 1000, y: 1880, need: "hobel" },
+  feuerwehr: { ic: "🚒", name: "Waldfeuerwehr", desc: "Löscht Waldbrände doppelt so schnell",                 cost: 3e5,   x: 540,  y: 1975 },
+  papier:    { ic: "📜", name: "Papierfabrik",  desc: "Rinde und Reste werden Papier: +30 % Geld",            cost: 1e6,   x: 780,  y: 1975 },
+  pellet:    { ic: "🔥", name: "Pelletwerk",    desc: "Sägespäne werden Pellets: +25 % Geld",                 cost: 8e6,   x: 1010, y: 1990 }
 };
-export const CREW = {
-  kapitaen: { ic: "🧑‍✈️", name: "Kapitän Jansen",  desc: "Autopilot: bricht Eis und bringt alles zur Station", cost: 15000 },
-  ingenieur:{ ic: "👷",   name: "Ingenieurin Ole", desc: "Alle Ausbauten 20 % billiger",                       cost: 40000 },
-  haendler: { ic: "🧔",   name: "Händler Björn",   desc: "+20 % Geld für alle Funde",                          cost: 120000 }
-};
-
-export const SKINS = [
-  { id: "rot",     name: "Klassik Rot",     cost: 0,  hull: "#c62828", hull2: "#7f0000", deck: "#eceff1", cab: "#fafafa", stripe: "#ffffff" },
-  { id: "weiss",   name: "Arktis-Weiß",     cost: 5,  hull: "#eceff1", hull2: "#90a4ae", deck: "#cfd8dc", cab: "#ffffff", stripe: "#1565c0" },
-  { id: "schwarz", name: "Polarnacht",      cost: 12, hull: "#263238", hull2: "#000a12", deck: "#546e7a", cab: "#cfd8dc", stripe: "#ffca28" },
-  { id: "nord",    name: "Nordlicht",       cost: 25, hull: "#00897b", hull2: "#004d40", deck: "#b2dfdb", cab: "#e0f2f1", stripe: "#e040fb" },
-  { id: "gold",    name: "Goldener König",  cost: 50, hull: "#ffb300", hull2: "#a86b00", deck: "#fff3c4", cab: "#fffde7", stripe: "#6d4c41" },
-  { id: "wiking",  name: "Wikinger-Drache", cost: -1, hull: "#6d4c41", hull2: "#3e2723", deck: "#a1887f", cab: "#d7ccc8", stripe: "#ffd54f", how: "Belohnung für das Wikingerschiff" },
-  { id: "santa",   name: "Weihnachtsmann",  cost: -1, hull: "#d50000", hull2: "#7f0000", deck: "#ffffff", cab: "#fff8e1", stripe: "#ffd700", how: "Weihnachts-Event: 25 Geschenke finden" },
-  { id: "diamant", name: "Diamant",         cost: -1, hull: "#80deea", hull2: "#006064", deck: "#e0f7fa", cab: "#ffffff", stripe: "#e040fb", how: "Sammlung zu 100 % komplett" },
-  { id: "saison",  name: "Saison-Champion", cost: -1, hull: "#00acc1", hull2: "#004d57", deck: "#e0f7fa", cab: "#ffffff", stripe: "#b0bec5", how: "Saison-Pass Stufe 15" },
-  { id: "nordstern", name: "Nordstern",     cost: -1, hull: "#1a237e", hull2: "#000051", deck: "#c5cae9", cab: "#e8eaf6", stripe: "#ffd54f", how: "Saison-Pass Stufe 30" }
+// Outfits für die Figur
+export const OUTFITS = [
+  { id: "klassik", name: "Klassik kariert", cost: 0,  shirt: "#c62828", shirt2: "#1a1a1a", pants: "#1565c0", helm: "#ff6f00" },
+  { id: "foerster", name: "Förster",        cost: 5,  shirt: "#33691e", shirt2: "#1b5e20", pants: "#4e342e", helm: "#2e7d32" },
+  { id: "neon",    name: "Warnweste",       cost: 12, shirt: "#ff6d00", shirt2: "#ffea00", pants: "#263238", helm: "#ffea00" },
+  { id: "blau",    name: "Nordisch Blau",   cost: 25, shirt: "#0d47a1", shirt2: "#e3f2fd", pants: "#37474f", helm: "#eceff1" },
+  { id: "koenig",  name: "Holzfällerkönig", cost: 50, shirt: "#ffb300", shirt2: "#6d4c41", pants: "#3e2723", helm: "#ffd700" }
 ];
 
 // Welt
-export const WW = 1200, WH = 2620, LAND_Y = 2440;
-export const DOCK_POS = { x: 600, y: 2330 };
-export const STORE = { x: 455, y: 2505 }, FACT = { x: 760, y: 2505 };
+export const WW = 1200, FOREST_Y = 1660, WH = 2060;
+export const DROP = { x: 600, y: 1745, r: 58 };        // Abgabe-Zone vor dem Sägewerk
+export const MILL = { x: 600, y: 1855 };
+export const PILE = { x: 500, y: 1800 }, STACK = { x: 705, y: 1800 }, CASH = { x: 705, y: 1752 };
 
 export const SB_URL = "https://qoatkmjobrlnqadsfmhs.supabase.co";
 export const SB_KEY = "sb_publishable_J84AUIbZnb_CZuak5SiKRg_f5nLkn1w";
-
-// Schiffsklassen: größer = stärker, mehr Laderaum, breiterer Bug (bricht mehrere Schollen auf einmal)
-export const SHIPS = [
-  { name: "Polarfuchs",   typ: "Kutter",               cost: 0,      scale: 1.0,  dmg: 1,   cargo: 1,   speed: 1,    desc: "Dein erstes Schiff – klein und wendig" },
-  { name: "Nordwind",     typ: "Eisbrecher",           cost: 25000,  scale: 1.22, dmg: 1.6, cargo: 1.5, speed: 1,    desc: "Breiterer Bug, Hubschrauber-Landeplatz" },
-  { name: "Arktika",      typ: "Großer Eisbrecher",    cost: 2e6,    scale: 1.45, dmg: 2.6, cargo: 2.2, speed: 1.05, desc: "Zwei Schornsteine, doppelte Kräne" },
-  { name: "Titan",        typ: "Atom-Eisbrecher",      cost: 4e8,    scale: 1.7,  dmg: 4.5, cargo: 3.2, speed: 1.1,  desc: "Atomantrieb – fast unaufhaltsam" },
-  { name: "Polarkönig",   typ: "Mega-Eisbrecher",      cost: 4e10,   scale: 2.0,  dmg: 8,   cargo: 5,   speed: 1.15, desc: "Das größte Schiff der Arktis" }
-];
-// Zubehör: wird einmal gekauft, ist am Schiff zu sehen und wirkt sofort
-export const ACC = {
-  saege:   { ic: "🪚", name: "Eissäge-Bug",        desc: "+50 % Schaden am Eis",                                   cost: 5000 },
-  nitro:   { ic: "🧨", name: "Nitro-Tanks",        desc: "Turbo hält 5 statt 3 Sekunden",                          cost: 40000 },
-  kanone:  { ic: "🚿", name: "Heißwasser-Kanone",  desc: "Schmilzt automatisch das Eis vor dem Bug",                cost: 60000 },
-  licht:   { ic: "🔦", name: "Suchscheinwerfer",   desc: "Doppelt so viele goldene Schollen, helleres Licht nachts", cost: 150000 },
-  sonar:   { ic: "📡", name: "Sonar",              desc: "Gerettete Tiere bringen 2 ⭐ statt 1",                     cost: 250000 },
-  heli:    { ic: "🚁", name: "Hubschrauber",       desc: "Fliegt los und sammelt Funde für dich ein",              cost: 800000, minShip: 1 },
-  kette:   { ic: "🎄", name: "Lichterkette",       desc: "Bunte Lichter rund ums Schiff (Deko)",                   stars: 10 },
-  flagge:  { ic: "🚩", name: "Königsflagge",       desc: "Goldene Flagge am Mast (Deko)",                          stars: 5 },
-  uboot:   { ic: "🟡", name: "Taucher-U-Boot",     desc: "Holt versunkene Schatzkisten vom Meeresgrund",          cost: 400000 }
-};

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Eisbrecher-König</title>
+<title>Waldbaron</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a12;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
 #gl,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ov{touch-action:none}
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none}
@@ -15,13 +15,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #money{flex:1}
 #zoneName{font-size:12px;opacity:.85;margin-top:6px;text-align:center;text-shadow:0 1px 3px #000}
 #cargoWrap{margin-top:6px;background:rgba(4,22,40,.72);border-radius:10px;height:20px;position:relative;overflow:hidden;border:1px solid rgba(160,220,255,.25)}
-#cargoBar{height:100%;width:0;background:linear-gradient(90deg,#4fc3f7,#b3e5fc);transition:width .15s}
+#cargoBar{height:100%;width:0;background:linear-gradient(90deg,#a1887f,#d7ccc8);transition:width .15s}
 #cargoBar.full{background:linear-gradient(90deg,#ff7043,#ffb74d)}
 #cargoTxt{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;font-weight:700;text-shadow:0 1px 2px #000}
 #nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:8px 8px calc(env(safe-area-inset-bottom) + 10px)}
-#nav button{flex:1;max-width:90px;min-width:0;border:0;border-radius:16px;padding:8px 2px 6px;background:linear-gradient(#1c6ea4,#0d3f66);color:#fff;font-weight:700;font-size:11px;box-shadow:0 3px 0 #072a45,0 4px 10px rgba(0,0,0,.4)}
+#nav button{flex:1;max-width:90px;min-width:0;border:0;border-radius:16px;padding:8px 2px 6px;background:linear-gradient(#558b2f,#2e5016);color:#fff;font-weight:700;font-size:11px;box-shadow:0 3px 0 #1b3009,0 4px 10px rgba(0,0,0,.4)}
 #nav button span{display:block;font-size:22px;line-height:26px}
-#nav button:active{transform:translateY(2px);box-shadow:0 1px 0 #072a45}
+#nav button:active{transform:translateY(2px);box-shadow:0 1px 0 #1b3009}
 #nav button.dot{position:relative}
 #nav button.dot::after{content:"";position:absolute;top:5px;right:9px;width:10px;height:10px;border-radius:50%;background:#ff5252;box-shadow:0 0 6px #ff5252}
 #btnTest{background:linear-gradient(#8e24aa,#4a148c)!important;box-shadow:0 3px 0 #2a0a50!important}
@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #banner{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 112px);text-align:center;font-weight:800;font-size:15px;color:#e1f5fe;text-shadow:0 0 8px #29b6f6,0 1px 2px #000;pointer-events:none}
 #sheet{position:fixed;inset:0;background:rgba(0,10,20,.55);display:none;align-items:flex-end}
 #sheet.on{display:flex}
-#panel{width:100%;max-height:78%;overflow:auto;background:linear-gradient(#123a5c,#0a243c);border-radius:22px 22px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 18px);border-top:2px solid #4fc3f7}
+#panel{width:100%;max-height:78%;overflow:auto;background:linear-gradient(#2f4a1f,#1a2b10);border-radius:22px 22px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 18px);border-top:2px solid #9ccc65}
 #panel h2{margin:2px 0 10px;font-size:19px;display:flex;align-items:center;gap:4px}
 #panel h2 button{border:0;background:#ffffff22;color:#fff;border-radius:10px;font-size:18px;width:36px;height:36px}
 .card{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px;margin-bottom:8px}
@@ -45,8 +45,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 .buy.purple{background:linear-gradient(#8e24aa,#4a148c)}
 #help{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(4,22,40,.8);padding:10px 16px;border-radius:14px;font-size:14px;text-align:center;pointer-events:none;transition:opacity .6s;border:1px solid rgba(160,220,255,.3)}
 .fab{position:fixed;right:12px;width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.85);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.45);padding:0}
-#btnTurbo{bottom:calc(env(safe-area-inset-bottom) + 96px);background:conic-gradient(#ffca28 var(--p,100%),#37474f 0)}
-#btnTurbo.on{background:radial-gradient(#fff59d,#ff6f00);animation:pulse .3s infinite alternate}
+#btnSprint{bottom:calc(env(safe-area-inset-bottom) + 96px);background:conic-gradient(#ffca28 var(--p,100%),#37474f 0)}
+#btnSprint.on{background:radial-gradient(#fff59d,#ff6f00);animation:pulse .3s infinite alternate}
 #btnAuto{bottom:calc(env(safe-area-inset-bottom) + 170px);background:#37474f;display:none;font-size:24px}
 #btnAuto.on{background:linear-gradient(#26a69a,#00695c)}
 @keyframes pulse{to{transform:scale(1.08)}}
@@ -71,7 +71,7 @@ input{user-select:text;-webkit-user-select:text;font-size:16px;padding:10px;bord
 .acard.gold{background:linear-gradient(#ffe08255,#ff8f0033);border-color:#ffd54f}
 .acard.no img{filter:brightness(0) opacity(.35)}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mgrid button{border:0;border-radius:16px;padding:16px 6px;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(#1c6ea4,#0d3f66);box-shadow:0 3px 0 #072a45}
+.mgrid button{border:0;border-radius:16px;padding:16px 6px;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(#558b2f,#2e5016);box-shadow:0 3px 0 #1b3009}
 .mgrid button span{display:block;font-size:30px}
 .lb{display:flex;gap:8px;padding:8px 10px;border-radius:10px;font-size:14px}
 .lb:nth-child(odd){background:rgba(255,255,255,.05)}
@@ -88,28 +88,27 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
 <canvas id="ov"></canvas>
 <div id="hud">
   <div class="row"><div class="pill" id="money">💰 0</div><div class="pill" id="stars">⭐ 0</div></div>
-  <div id="cargoWrap"><div id="cargoBar"></div><div id="cargoTxt">Laderaum 0/8</div></div>
+  <div id="cargoWrap"><div id="cargoBar"></div><div id="cargoTxt">🪵 Stämme 0/6</div></div>
   <div id="zoneName"></div>
   <div id="mission"></div>
 </div>
 <div id="dayIcon">☀️</div>
+<div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button></div>
 <div id="banner"></div>
-<div id="help">👆 Zieh mit dem Finger, um dein Schiff zu steuern.<br>Ramm das Eis, sammle die Funde und bring sie zur Station!</div>
+<div id="help" style="opacity:0"></div>
 <div id="toast"></div>
 <div id="fps"></div>
 <div id="testTag">TEST-VERSION</div>
-<button class="fab" id="btnTurbo">⚡</button>
-<button class="fab" id="btnAuto">🧭</button>
-<div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button></div>
+<div id="captain"></div>
+<button class="fab" id="btnSprint">🏃</button>
 <div id="nav">
   <button id="btnUp"><span>⬆️</span>Ausbau</button>
-  <button id="btnShip"><span>🚢</span>Werft</button>
-  <button id="btnStation"><span>🏭</span>Station</button>
-  <button id="btnZone"><span>🗺️</span>Zonen</button>
+  <button id="btnTool"><span>🪓</span>Werkstatt</button>
+  <button id="btnVeh"><span>🚜</span>Fahrzeuge</button>
+  <button id="btnBld"><span>🏭</span>Gebäude</button>
   <button id="btnMenu"><span>☰</span>Mehr</button>
   <button id="btnTest" style="display:none"><span>🧪</span>Test</button>
 </div>
-<div id="buildBar"><span>🏗️ Gebäude antippen, dann neuen Platz antippen</span><button id="buildDone">Fertig</button></div>
 <div id="sheet"><div id="panel"></div></div>
 <script type="module" src="main.js"></script>
 </body>

@@ -35,13 +35,13 @@ android {
         probe {
             dimension 'art'
             applicationIdSuffix '.test'
-            resValue 'string', 'app_name', 'Eisbrecher TEST'
+            resValue 'string', 'app_name', 'Waldbaron TEST'
             buildConfigField 'boolean', 'IS_TEST', 'true'
             buildConfigField 'String', 'APK_NAME', '"Eisbrecher-Test.apk"'
         }
         spiel {
             dimension 'art'
-            resValue 'string', 'app_name', 'Eisbrecher-König'
+            resValue 'string', 'app_name', 'Waldbaron'
             buildConfigField 'boolean', 'IS_TEST', 'false'
             buildConfigField 'String', 'APK_NAME', '"Eisbrecher.apk"'
         }

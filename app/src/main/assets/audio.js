@@ -40,7 +40,7 @@ export function initAudio() {
 export function updateAmbient(dt, speed01, turbo, daylight, t) {
   if (!AC) return;
   const now = AC.currentTime;
-  engGain.gain.setTargetAtTime(.025 + speed01 * .07 + (turbo ? .05 : 0), now, .1);
+  engGain.gain.setTargetAtTime(speed01 < 0 ? 0 : .025 + speed01 * .07 + (turbo ? .05 : 0), now, .1);
   engOsc.frequency.setTargetAtTime(44 + speed01 * 30 + (turbo ? 25 : 0), now, .15);
   engOsc2.frequency.setTargetAtTime(45.5 + speed01 * 31 + (turbo ? 26 : 0), now, .15);
   waveGain.gain.setTargetAtTime(.04 + Math.sin(t * .4) * .02, now, .5);
@@ -49,14 +49,14 @@ export function updateAmbient(dt, speed01, turbo, daylight, t) {
 }
 
 function gull() {
-  const n = 2 + Math.floor(Math.random() * 3), t0 = AC.currentTime, pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  // Vogelgezwitscher im Wald
+  const n = 3 + Math.floor(Math.random() * 5), t0 = AC.currentTime, base = 2600 + Math.random() * 1600, pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
   if (pan) { pan.pan.value = Math.random() * 1.6 - .8; pan.connect(ambBus); }
   for (let i = 0; i < n; i++) {
-    const t = t0 + i * .32, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
-    o.type = "sawtooth"; f.type = "bandpass"; f.frequency.value = 1900; f.Q.value = 3;
-    o.frequency.setValueAtTime(1500, t); o.frequency.linearRampToValueAtTime(2100, t + .06); o.frequency.exponentialRampToValueAtTime(1100, t + .25);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .28);
-    o.connect(f); f.connect(g); g.connect(pan || ambBus); o.start(t); o.stop(t + .3);
+    const t = t0 + i * (.09 + Math.random() * .08), o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * (1.2 + Math.random() * .5), t + .05); o.frequency.exponentialRampToValueAtTime(base * .8, t + .09);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.04, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .1);
+    o.connect(g); g.connect(pan || ambBus); o.start(t); o.stop(t + .12);
   }
 }
 
@@ -64,8 +64,21 @@ const last = {};
 export function snd(type) {
   if (!AC || !opts.sound) return;
   const now = AC.currentTime;
-  if (last[type] && now - last[type] < (type === "crunch" ? .09 : .04)) return; last[type] = now;
+  if (last[type] && now - last[type] < ({ crunch: .09, chop: .28, saw: .12 }[type] || .04)) return; last[type] = now;
   const o = AC.createGain(); o.connect(sfxBus);
+  if (type === "chop") {   // Axtschlag ins Holz
+    const b = AC.createOscillator(), bg = AC.createGain(); b.frequency.setValueAtTime(220, now); b.frequency.exponentialRampToValueAtTime(90, now + .08); bg.gain.setValueAtTime(.3, now); bg.gain.exponentialRampToValueAtTime(.001, now + .12); b.connect(bg); bg.connect(sfxBus); b.start(now); b.stop(now + .13);
+    const s2 = AC.createBufferSource(); s2.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1400; o.gain.setValueAtTime(.25, now); o.gain.exponentialRampToValueAtTime(.001, now + .07); s2.connect(f); f.connect(o); s2.start(now, Math.random()); s2.stop(now + .08); return;
+  }
+  if (type === "saw") {    // Kettensäge
+    const b = AC.createOscillator(), b2 = AC.createOscillator(), f = AC.createBiquadFilter(); b.type = "sawtooth"; b2.type = "square"; b.frequency.value = 118 + Math.random() * 10; b2.frequency.value = 236; f.type = "lowpass"; f.frequency.value = 1800;
+    o.gain.setValueAtTime(.06, now); o.gain.setValueAtTime(.06, now + .1); o.gain.linearRampToValueAtTime(0, now + .14); b.connect(f); b2.connect(f); f.connect(o); b.start(now); b2.start(now); b.stop(now + .15); b2.stop(now + .15); return;
+  }
+  if (type === "fall") {   // Baum kracht zu Boden
+    const s2 = AC.createBufferSource(); s2.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(1200, now); f.frequency.exponentialRampToValueAtTime(200, now + .8);
+    o.gain.setValueAtTime(.001, now); o.gain.linearRampToValueAtTime(.5, now + .05); o.gain.exponentialRampToValueAtTime(.001, now + 1); s2.connect(f); f.connect(o); s2.start(now); s2.stop(now + 1.05);
+    const b = AC.createOscillator(), bg = AC.createGain(); b.frequency.setValueAtTime(70, now); b.frequency.exponentialRampToValueAtTime(30, now + .6); bg.gain.setValueAtTime(.35, now); bg.gain.exponentialRampToValueAtTime(.001, now + .7); b.connect(bg); bg.connect(sfxBus); b.start(now); b.stop(now + .72); return;
+  }
   if (type === "crunch" || type === "break" || type === "turbo") {
     const len = type === "crunch" ? .09 : type === "break" ? .4 : .7;
     const s = AC.createBufferSource(); s.buffer = noiseBuf;

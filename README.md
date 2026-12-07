@@ -1,8 +1,10 @@
-# ❄️ Eisbrecher-König: Polar-Tycoon
+# 🌲 Waldbaron – Vom Axtschwinger zum Holz-Tycoon
 
-Ein Abbau- und Aufbauspiel im Stil von „Bulldozer Master“ – nur im Polarmeer:
-Du steuerst einen Eisbrecher, rammst Eisschollen, sammelst eingefrorene Schätze
-und machst daraus in deiner Station Geld.
+Ein 3D-Aufbauspiel im Stil von „Bulldozer Master“ – mit einer Figur im Wald:
+Du fällst Bäume, trägst die Stämme zum Sägewerk und baust ein Holzimperium auf.
+
+> Dieses Repository hieß früher „Eisbrecher-König“. Das Spiel wurde komplett zum Waldbaron umgebaut;
+> der alte Stand liegt in der Git-Historie. Die App-Kennung und die APK-Namen sind gleich geblieben, damit das Auto-Update funktioniert.
 
 ## Download
 
@@ -10,39 +12,26 @@ Unter **Releases** liegen nach jedem Build zwei Apps:
 
 | Datei | Für wen | Besonderheit |
 |---|---|---|
-| `Eisbrecher-Test.apk` | nur zum Testen | Test-Menü 🧪, lila Symbol, eigener Spielstand |
-| `Eisbrecher.apk` | für alle Spieler | ohne Test-Menü |
-
-Beide Apps lassen sich gleichzeitig installieren und aktualisieren sich selbst.
+| `Eisbrecher-Test.apk` | nur zum Testen | Waldbaron TEST: Test-Menü 🧪, lila Symbol |
+| `Eisbrecher.apk` | für alle Spieler | Waldbaron ohne Test-Menü |
 
 ## Spielablauf
 
-1. Mit dem Finger ziehen = Schiff steuern
-2. Eis rammen, bis es bricht – der Greifarm sammelt die Funde
-3. Zur gelben Anlegezone fahren – die Fabrik macht Geld daraus
-4. Ausbauen: Bug, Motor, Laderaum, Greifarm, Fließband, Veredelung, Drohnen
-5. Neue Zonen: Packeis-Bucht → Gletscherfjord → Nordlicht-Meer → Mammut-Graben → Ewiges Eis (Boss: Wikingerschiff)
+1. Finger ziehen = Figur steuern; an einem Baum fällt die Figur ihn automatisch
+2. Stämme einsammeln (stapeln sich auf der Kraxe bzw. dem Fahrzeug)
+3. Zur gelben Abgabe am Sägewerk bringen – daraus wird Geld
+4. Ausbauen: Kraft, Rucksack, Schuhe, Spaltkeil, Sägewerk, Holzqualität, Waldarbeiter
 
-Werft: 5 Schiffsklassen (Polarfuchs bis Polarkönig) und Zubehör (Eissäge, Nitro, Heißwasser-Kanone, Suchscheinwerfer, Sonar, Hubschrauber, Lichterkette, Flagge).
-Extras: Ramm-Turbo ⚡, goldene Schollen mit Schätzen, tägliche Aufträge, Station ausbauen (Fabriken, Hafenkran, Großlager, Leuchtturm, Handelshaus),
-Personal (Kapitän mit Autopilot, Ingenieurin, Händler), Sammelalbum, Online-Rangliste, Musik und Geräusche, Tag-Nacht-Wechsel,
-Schneesturm-Events, Pinguine und Robben retten (⭐ für Schiffs-Skins), Drohnen verdienen auch offline.
-Zonen 6 und 7: Vulkaninsel und Versunkene Stadt.
-
-Welt: Eisbären-Diebe, Kraken-Boss (Mammut-Graben), Treibeis und Strömung, Wale und Robbenkolonien, Wetter (klar, spiegelglatt, windig),
-Gischt am Bug, Eis zerbricht in echte Stücke, Weihnachts-Event im Dezember (Geschenke im Eis, Weihnachtsbaum, Weihnachtsmann-Skin).
-Wirtschaft: Frachtschiff-Export (Export-Kai), Schlepper-Flotte, Forschungslabor, Polarforscher-Bestellungen, Taucher-U-Boot für versunkene Kisten,
-Expedition (Prestige), Glücksrad, Erfolge, Schiffs-Sammlung, Wochen-Wettbewerb (Supabase-Tabelle `eb_woche`).
-Update 1: Kampagne mit Kapitän Jansen (15 Missionen, Sprachausgabe), Tutorial, Rettungseinsätze, Konvoi, Eisberg-Kalben, Haie & Orcas,
-Kamera-Modi (Doppeltipp), automatische Grafikanpassung, Akku-Sparmodus, Musik-Stimmungen je Zone.
-Update 2: Gebäude frei verschieben (Bau-Modus), Mitarbeiter-Figuren, Produktionsketten (Wasserwerk, Konserven, Schmuck, Museum),
-wachsende Hafenstadt mit Miete, monatlicher Saison-Pass (30 Stufen, Gold-Pass), Android-Benachrichtigungen.
+**Werkstatt:** Axt → Bügelsäge → Kettensäge → Profi-Kettensäge → Laser-Säge, dazu Outfits
+**Fahrzeuge:** Schubkarre, Quad mit Anhänger, Traktor, Forwarder, Harvester, Holz-Hubschrauber
+**Gebäude:** Fahrzeughalle, Lagerhalle, Hobelwerk, Lkw-Rampe, Baumschule, Schreinerei, Waldfeuerwehr, Papierfabrik, Pelletwerk
+**Wälder:** Kiefernwald, Birkenhain, Herbstwald, verschneiter Bergwald, Mammutbaum-Tal, Regenwald, Kristallwald
+**Ereignisse:** Waldbrand, Sturm, Regen, Borkenkäfer, Bär am Holzstapel, Wildtiere, Nachwachsen/Aufforsten
+**Außerdem:** Missionen mit Förster Hansen (Sprachausgabe), Tutorial, tägliche Aufträge, Holz-Lkw-Export, Tag/Nacht, Rangliste, Kamera-Modi (Doppeltipp), Zoom, Akku-Sparmodus
 
 ## Technik
 
-- Spiel: `app/src/main/assets/` – echtes 3D mit Three.js (`render3d.js`), Logik in `main.js`, Daten in `data.js`, Ton in `audio.js`,
-  Erweiterungen in `extras.js` (Logik/Menüs) und `extras3d.js` (3D)
-  - Im Browser testen: Ordner per Webserver ausliefern und `index.html?test=1` öffnen (Test-Menü)
-- Rangliste: Supabase (Tabelle `eb_rangliste`, Funktionen `eb_submit` / `eb_top`)
-- Android-Hülle: WebView, zwei Produkt-Varianten `probe` und `spiel`
-- Build: GitHub Actions (`.github/workflows/build-apk.yml`) bei jedem Push auf `main`
+- `app/src/main/assets/`: `main.js` (Logik & Menüs), `render3d.js` (3D mit Three.js), `data.js`, `textures.js`, `audio.js`
+- Im Browser testen: Ordner per Webserver ausliefern, `index.html?test=1` öffnen
+- Android: WebView-Hülle (`probe` = Test-App, `spiel` = Spiel), Build per GitHub Actions bei jedem Push auf `main`
+- Rangliste: Supabase-Funktionen `eb_submit` / `eb_top`

@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#06243a"));
+        web.setBackgroundColor(Color.parseColor("#1b2a12"));
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
     private void askUpdate(String tag, String url) {
         new AlertDialog.Builder(this)
                 .setTitle("Neue Version " + tag)
-                .setMessage("Es gibt ein Update für den Eisbrecher-König. Jetzt installieren? Dein Spielstand bleibt erhalten.")
+                .setMessage("Es gibt ein Update für den Waldbaron. Jetzt installieren? Dein Spielstand bleibt erhalten.")
                 .setPositiveButton("Installieren", (d, w) -> startDownload(url))
                 .setNegativeButton("Später", null)
                 .show();

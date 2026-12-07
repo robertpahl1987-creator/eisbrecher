@@ -43,10 +43,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Eisbrecher-König v1.0.${{ github.run_number }}
+          name: Waldbaron v1.0.${{ github.run_number }}
           body: |
-            📱 **Eisbrecher-Test.apk** – Test-App für Robert (mit Test-Menü, lila Symbol)
-            🎮 **Eisbrecher.apk** – das Spiel für alle anderen
+            📱 **Eisbrecher-Test.apk** – Waldbaron Test-App für Robert (mit Test-Menü, lila Symbol)
+            🎮 **Eisbrecher.apk** – Waldbaron, das Spiel für alle anderen (Dateiname bleibt wegen Auto-Update)
           files: |
             out/Eisbrecher-Test.apk
             out/Eisbrecher.apk
