@@ -13,6 +13,7 @@ for k in impact-sounds music-jingles rpg-audio; do
   [ -n "$u" ] && mkdir -p "kenney-$k" && curl -sfL -A "$UA" "$u" -o "kenney-$k/pack.zip" && echo "ok kenney $k" || echo "FEHLT kenney $k"
 done
 find . -name "*.zip" -execdir unzip -oq {} \; ; find . -name "*.7z" -execdir 7z x -y {} \; >/dev/null 2>&1
-# alles nach OGG (Vorbis) umwandeln, Stereo 44,1 kHz, Qualität 5
-find . -type f \( -iname "*.wav" -o -iname "*.mp3" -o -iname "*.ogg" \) | while read f; do n=$(echo "$f" | sed 's#^\./##; s#[ /()]#_#g'); ffmpeg -loglevel error -y -i "$f" -c:a libvorbis -q:a 5 "../snd/${n%.*}.ogg" && echo "snd $n"; done
+# Tonformate wie sie sind übernehmen (WebView spielt OGG, MP3 und WAV)
+sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+find . -type f \( -iname "*.wav" -o -iname "*.mp3" -o -iname "*.ogg" \) | while read f; do n=$(python3 -c "import sys,urllib.parse;print(urllib.parse.unquote(sys.argv[1]).lstrip('./').replace('/','__').replace(' ','_').replace('(','').replace(')','').replace(',',''))" "$f"); if command -v ffmpeg >/dev/null && [[ "$f" == *.wav || "$f" == *.WAV ]]; then ffmpeg -loglevel error -y -i "$f" -c:a libvorbis -q:a 5 "../snd/${n%.*}.ogg" && echo "snd $n"; else cp "$f" "../snd/$n" && echo "snd $n"; fi; done
 cd .. && rm -rf raw && ls snd | wc -l && du -sh snd
