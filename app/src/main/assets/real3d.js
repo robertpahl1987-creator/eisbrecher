@@ -138,7 +138,7 @@ export function makeWorker(outfitId) {
 export function addSilhouette(w) {
   const gm = new THREE.MeshBasicMaterial({ color: 0xfff59d, transparent: true, opacity: .5, depthFunc: THREE.GreaterDepth, depthWrite: false }), list = [];
   w.userData.model.traverse(o => { if (o.isSkinnedMesh) list.push(o); });
-  for (const o of list) { const g = new THREE.SkinnedMesh(o.geometry, gm); g.bind(o.skeleton, o.bindMatrix); g.frustumCulled = false; g.renderOrder = 30; o.parent.add(g); }
+  for (const o of list) { const g = new THREE.SkinnedMesh(o.geometry, gm); g.bind(o.skeleton, o.bindMatrix); g.frustumCulled = false; g.renderOrder = 30; o.parent.add(g); (w.userData.sil = w.userData.sil || []).push(g); }
 }
 export function setWorkerOutfit(w, id) { const t = PAK.outfits[id]; if (!t) return; for (const m of w.userData.mats) if (!m.userData.visor) { m.map = t; m.needsUpdate = true; } }
 // Bewegung: sp = Tempo, chop = Hacken/Sägen (0/1), saw = Motorsäge, sit = im Fahrzeug

@@ -5,6 +5,7 @@ import { ZONES, ITEMS, VEHICLES, BUILD, WW, FOREST_Y, WH, DROP, MILL, PILE, STAC
 import { PAK, loadPak, pbr } from "./pak.js";
 import { foliageShader, realTree, groundMats, edgeAlpha, envFor, makeWorker, addSilhouette, setWorkerOutfit, animWorker, axeModel, makeFox, animFox, makeBirds, stepBirds, scatterForest, baseProps } from "./real3d.js";
 import { BLD_REAL, realMill, M as RM } from "./bldreal.js";
+import { makeVehicleReal, makeTruckReal } from "./vehreal.js";
 import { buildWorld, hillForest, buildVillage, zoneBirds, updateWorld } from "./world.js";
 import { initAtmo, updateAtmo, setWetMaterials } from "./atmo.js";
 import { grassTex, dirtTex, barkTex, leafTex, plaidTex, ringsTex, woodTex, corrugatedTex, rockTex, snowTex, hullTex, cashTex } from "./textures.js";
@@ -285,6 +286,7 @@ export function setTool(tier) {
 // ---------- Fahrzeuge ----------
 function wheel(r, w, parent, x, y, z) { const m = mesh(new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2), std(0x212121, .9), x, y, z, parent); mesh(new THREE.CylinderGeometry(r * .5, r * .5, w + .2, 10).rotateZ(Math.PI / 2), std(0xffb300, .4, .5), x, y, z, parent); return m; }
 function makeVehicle(id) {
+  if (PAK.ok) { const v = makeVehicleReal(id); v.traverse(o => { if (o.isMesh) o.castShadow = true; }); return v; }
   const g = new THREE.Group(), yel = std(0xffb300, .4, .3), grn = std(0x2e7d32, .45, .3), dark = std(0x263238, .5, .4), glass = new THREE.MeshStandardMaterial({ color: 0x81d4fa, roughness: .05, metalness: .3, transparent: true, opacity: .7 });
   const bed = new THREE.Group(); g.add(bed); g.userData.bed = bed; g.userData.wheels = [];
   if (id === "karre") { mesh(new THREE.BoxGeometry(10, 4, 12), std(0x43a047, .5, .3), 0, 5, -10, g); g.userData.wheels.push(wheel(2.6, 1.4, g, 0, 2.6, -17)); for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(.6, .6, 12), dark, sx * 3.5, 6, -2, g); bed.position.set(0, 7, -10); g.userData.cap = [2, 3, 4]; g.userData.walk = true; }
@@ -334,6 +336,7 @@ function buildFx() {
   for (const z of [-28, -14, 20, 32]) for (const sx of [-1, 1]) wheel(4, 3, truck, sx * 8, 4, z);
   for (const sx of [-1, 1]) for (const z of [-8, 10, 28]) mesh(new THREE.BoxGeometry(.8, 14, .8), std(0x263238), sx * 7.6, 14, z, truck);
   truck.userData.load = new THREE.InstancedMesh(logGeo.clone().scale(1, 1, 1), logMats(), 30); truck.userData.load.count = 0; truck.userData.load.setColorAt(0, tmpC.set(1, 1, 1)); truck.userData.load.frustumCulled = false; truck.add(truck.userData.load);
+  if (PAK.ok) { truck.children.filter(o => o !== truck.userData.load).forEach(o => truck.remove(o)); makeTruckReal(truck); }
   truck.rotation.y = Math.PI / 2;
 }
 export function fxChips(x, y, h, n = 6, col = "#d7a86e") {
@@ -381,7 +384,7 @@ export function render(st) {
     if (vehModel.userData.walk) { player.position.set(pl.x + Math.sin(pl.a) * 4, 0, pl.y - Math.cos(pl.a) * 4); }
     else if (vehModel.userData.seat) { const s = vehModel.userData.seat; player.position.set(pl.x + Math.sin(pl.a) * -s[2], s[1] - 6, pl.y - Math.cos(pl.a) * -s[2]); }
     vehModel.userData.wheels.forEach(w => w.rotation.x += pl.sp * dt * .25);
-    if (vehModel.userData.rotor) vehModel.userData.rotor.rotation.y += dt * 30;
+    if (vehModel.userData.rotor) vehModel.userData.rotor.rotation.y += dt * 30; if (vehModel.userData.tail) vehModel.userData.tail.rotation.x += dt * 50;
     if (vehModel.userData.boom) { vehModel.userData.boom.rotation.y = chop > 0 ? Math.sin(t * 6) * .25 : 0; vehModel.userData.head.rotation.x = chop > 0 ? t * 20 : 0; }
     if (vehModel.userData.crane) vehModel.userData.crane.rotation.y = Math.sin(t * .8) * .7;
     if (moving && !pl.fly && Math.random() < .3) fxDust(pl.x - Math.sin(pl.a) * 12, pl.y + Math.cos(pl.a) * 12, 2, 2, zone.snow ? [1, 1, 1] : [.7, .6, .45]);
@@ -395,7 +398,7 @@ export function render(st) {
   toolHolder.visible = walking && !(vehModel && vehModel.userData.walk && chop <= 0);
   P.torso.position.y = 9.5 + (moving ? Math.abs(Math.sin(ph)) * .4 : 0);
   ghost.visible = !pl.fly && !realPl;
-  if (realPl) { realPl.visible = true; animWorker(realPl, dt, t, sitting ? 0 : (vehModel && vehModel.userData.walk ? Math.max(pl.sp, 0) * .8 : pl.sp), chop > 0 && walking && !(vehModel && vehModel.userData.walk), toolTier >= 2, !!sitting); }
+  if (realPl) { realPl.visible = true; if (realPl.userData.sil) realPl.userData.sil.forEach(m => m.visible = walking); animWorker(realPl, dt, t, sitting ? 0 : (vehModel && vehModel.userData.walk ? Math.max(pl.sp, 0) * .8 : pl.sp), chop > 0 && walking && !(vehModel && vehModel.userData.walk), toolTier >= 2, !!sitting); }
   // Ladung stapeln: zu Fuß in der Kraxe, sonst auf der Ladefläche
   { const cols = vehModel ? vehModel.userData.cap[0] : 1, maxL = vehModel ? vehModel.userData.cap[2] : 16, show = Math.min(60, cargo.length, cols * maxL), len = vehModel ? (vehModel.userData.fly ? 14 : 10) : 7;
     for (let i = 0; i < show; i++) { const tp = cargo[Math.floor(i * cargo.length / Math.max(show, 1))];
