@@ -9,7 +9,7 @@ const C = c => new THREE.Color(c);
 const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const QUAL = { ultra: { pr: 3, sh: 4096 }, hoch: { pr: 2, sh: 2048 }, mittel: { pr: 1.25, sh: 1024 } };
 const VIEW_W = 250, FOV = 34, PITCH = 58 * Math.PI / 180;
-let zoom = 1, viewScale = 1, shipModel = null, lastShipKey = "", heliMesh = null, cargoMesh = null, pileMesh = null, cashMesh = null, bulbs = [], flag = null;
+let camMode = "standard", camYawV = 0, zoom = 1, viewScale = 1, shipModel = null, lastShipKey = "", heliMesh = null, cargoMesh = null, pileMesh = null, cashMesh = null, bulbs = [], flag = null;
 
 let renderer, scene, camera, pmrem, sun, hemi, headLight, dockLights = [], lhSpot, lhBeam;
 let quality = "ultra", W = 1, H = 1, camDist = 1400;
@@ -35,7 +35,7 @@ export function init(canvas, q) {
   hemi = new THREE.HemisphereLight(0xdff3ff, 0x0b3a5c, .8); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.castShadow = true;
   sun.shadow.camera.left = -440; sun.shadow.camera.right = 440; sun.shadow.camera.top = 440; sun.shadow.camera.bottom = -440;
-  sun.shadow.camera.near = 50; sun.shadow.camera.far = 2600; sun.shadow.bias = -0.0004; sun.shadow.normalBias = .6;
+  sun.shadow.camera.near = 50; sun.shadow.camera.far = 2600; sun.shadow.bias = -0.0004; sun.shadow.normalBias = .6; sun.shadow.radius = 3; sun.shadow.blurSamples = 12;
   scene.add(sun, sun.target);
   buildWater(); buildParticles();
   ship = new THREE.Group(); scene.add(ship);
@@ -60,6 +60,8 @@ export function resize(w, h) {
   const e = 440 * Math.max(.6, zoom * viewScale * .95), c = sun.shadow.camera;
   if (Math.abs(c.right - e) > 1) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
 }
+export function setCamMode(m) { camMode = m; }
+export const camYaw = () => camYawV;
 export function setZoom(z) { if (Math.abs(z - zoom) < .001) return; zoom = z; resize(W, H); }
 
 // ---------- Texturen ----------
@@ -79,6 +81,12 @@ function radialTex(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,255,0)",
   const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d");
   const gr = g.createRadialGradient(n / 2, n / 2, ring ? n * .28 : 0, n / 2, n / 2, n / 2);
   if (ring) { gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(.4, inner); gr.addColorStop(1, outer); } else { gr.addColorStop(0, inner); gr.addColorStop(1, outer); }
+  g.fillStyle = gr; g.fillRect(0, 0, n, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// Unterwasser-Eis: türkiser Schimmer mit weißer Schaumkante
+function haloTex() {
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, "rgba(150,250,255,.75)"); gr.addColorStop(.6, "rgba(140,245,255,.55)"); gr.addColorStop(.68, "rgba(255,255,255,.8)"); gr.addColorStop(.76, "rgba(255,255,255,.2)"); gr.addColorStop(1, "rgba(120,230,255,0)");
   g.fillStyle = gr; g.fillRect(0, 0, n, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function foamTex() {
@@ -113,7 +121,7 @@ function skyEnv(sky, sea) {
     vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader: "uniform vec3 top,mid,bot; varying vec3 vP; void main(){ float h=vP.y; vec3 c = h>0. ? mix(mid,top,pow(h,.6)) : mix(mid,bot,pow(-h,.4)); gl_FragColor=vec4(c,1.); }" });
   s.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), mat));
-  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 5) })); sunDisc.position.set(40, 70, 50); s.add(sunDisc);
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.9) })); sunDisc.position.set(40, 70, 50); s.add(sunDisc);
   const tex = pmrem.fromScene(s, .04).texture; s.traverse(o => { if (o.geometry) o.geometry.dispose(); }); return tex;
 }
 
@@ -144,7 +152,7 @@ export function buildZone(zi, blocks, bergs, deco, bossAlive) {
   const ids = new Array(10).fill(0);
   blocks.forEach((b, i) => { if (b.boss) { blockSlots[i] = null; return; } blockSlots[i] = { v: b.v, id: ids[b.v]++ }; });
   // Eis unter Wasser (türkiser Schimmer)
-  const haloMat = new THREE.MeshBasicMaterial({ map: radialTex("rgba(170,250,255,.55)", "rgba(170,250,255,0)"), transparent: true, depthWrite: false, color: C(zone.ice[1]) });
+  const haloMat = new THREE.MeshBasicMaterial({ map: haloTex(), transparent: true, depthWrite: false, color: C(zone.ice[1]).lerp(C("#7fffe8"), .35) });
   halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), haloMat, blocks.length); halo.frustumCulled = false; halo.renderOrder = 1; zoneRoot.add(halo);
   for (let i = 0; i < blocks.length; i++) halo.setMatrixAt(i, ZERO);
   // Eisberge
@@ -530,10 +538,15 @@ export function render(st) {
   const { t, dt, ship: sh, blocks, items, flyers, drones, animals, night, turbo, storage, cargoFill, autopilot } = st;
   timeU.value = t;
   // Kamera folgt dem Schiff (sanft)
-  const vw = VIEW_W * viewScale * Math.min(zoom, 1.6), tx = THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
+  // Kamera-Modi: standard (schräg von oben), nah (hinter dem Schiff, dreht mit), oben (Draufsicht)
+  if (camMode === "nah") { let d = sh.a - camYawV; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; camYawV += d * Math.min(1, dt * 2.2); } else camYawV += (0 - camYawV) * Math.min(1, dt * 3);
+  const fwx = Math.sin(camYawV), fwz = -Math.cos(camYawV);
+  const vw = VIEW_W * viewScale * Math.min(zoom, 1.6);
+  let tx = camMode === "nah" ? sh.x + fwx * 70 * viewScale : THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = camMode === "nah" ? sh.y + fwz * 70 * viewScale : THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
   camT.x += (tx - camT.x) * Math.min(1, dt * 4); camT.z += (tz - camT.z) * Math.min(1, dt * 4);
   const shake = sh.shake > 0 ? (Math.random() - .5) * 3 : 0;
-  camera.position.set(camT.x + shake, Math.sin(PITCH) * camDist, camT.z + Math.cos(PITCH) * camDist + shake);
+  const pitch = camMode === "nah" ? 30 * Math.PI / 180 : camMode === "oben" ? 84 * Math.PI / 180 : PITCH, cd = camMode === "nah" ? camDist * .62 : camDist;
+  camera.position.set(camT.x - fwx * Math.cos(pitch) * cd + shake, Math.sin(pitch) * cd, camT.z - fwz * Math.cos(pitch) * cd + shake);
   camera.lookAt(camT.x, 0, camT.z);
   // Licht: Tag/Nacht (night 0..1)
   const day = 1 - night, dusk = Math.max(0, 1 - Math.abs(night - .5) * 3.2);

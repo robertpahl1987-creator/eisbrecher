@@ -9,6 +9,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -42,6 +44,8 @@ public class MainActivity extends Activity {
     private static final int REQ_INSTALL = 42;
 
     private WebView web;
+    private TextToSpeech tts;
+    private boolean ttsOk = false;
     private String pendingUrl;
 
     @Override
@@ -69,12 +73,20 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
         checkUpdate(false);
+        // Sprachausgabe für Kapitän Jansen
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) { tts.setLanguage(Locale.GERMAN); tts.setPitch(0.85f); tts.setSpeechRate(1.05f); ttsOk = true; }
+        });
     }
+
+    @Override
+    protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
     /** Schnittstelle zwischen Spiel und App */
     public class Bridge {
         @JavascriptInterface public String version() { return versionName(); }
         @JavascriptInterface public String isTest() { return BuildConfig.IS_TEST ? "true" : "false"; }
+        @JavascriptInterface public void speak(String text) { if (ttsOk) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kapitaen"); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> MainActivity.this.checkUpdate(true)); }
     }
 

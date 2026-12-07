@@ -5,6 +5,8 @@ import * as R3 from "./render3d.js";
 import { initAudio, snd, setOpts, updateAmbient } from "./audio.js";
 import * as EX from "./extras.js";
 import * as X3 from "./extras3d.js";
+import * as EX2 from "./extras2.js";
+import * as X32 from "./extras3d2.js";
 
 const AND = (typeof Android !== "undefined") ? Android : null;
 const IS_TEST = (AND && AND.isTest && String(AND.isTest()) === "true") || /[?&]test=1/.test(location.search);
@@ -83,7 +85,7 @@ function buildZone() {
   drones = []; for (let i = 0; i < up("drohnen"); i++) addDrone();
   BEST = z.items.reduce((a, b) => ITEMS[b[0]].val > ITEMS[a].val ? b[0] : a, z.items[0][0]);
   R3.buildZone(S.zone, blocks, bergs, deco, bossAlive);
-  EX.onZone();
+  EX.onZone(); if (EX2.world) EX2.onZone();
 }
 function near(x, y, rad, fn) {
   const c0 = Math.floor((x - rad) / CELL), c1 = Math.floor((x + rad) / CELL), r0 = Math.floor((y - rad) / CELL), r1 = Math.floor((y + rad) / CELL);
@@ -193,7 +195,7 @@ function step(dt) {
   const z = ZONES[S.zone], cap = cargoCap(), dps = shipDps(), sc = shipScale();
   // Steuerung
   let tx = 0, ty = 0, mag = 0;
-  if (joy.on) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { mag = Math.min(1, d / 55); tx = dx / d; ty = dy / d; } }
+  if (joy.on) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { mag = Math.min(1, d / 55); const yw = R3.camYaw(), cx = dx / d, cy = dy / d; tx = cx * Math.cos(yw) - cy * Math.sin(yw); ty = cx * Math.sin(yw) + cy * Math.cos(yw); } }
   else if (S.crew.kapitaen && S.auto) { const a = autopilot(dt); if (a) { tx = a[0]; ty = a[1]; mag = a[2]; } }
   if (turboT > 0) { turboT -= dt; if (turboT <= 0) turboCd = turboMax(); } else if (turboCd > 0) turboCd -= dt;
   const tb = turboT > 0;
@@ -249,7 +251,7 @@ function step(dt) {
   procT += dt * procRate();
   while (procT >= 1 && S.storage.length) {
     procT -= 1; const t = S.storage.shift(); const v = ITEMS[t].val * valMult();
-    S.money += v; S.total += v; coinAcc += v; S.album[t] = (S.album[t] || 0) + 1; quest("deliver", 1); quest("earn", v); EX.onDeliver(t);
+    S.money += v; S.total += v; coinAcc += v; S.album[t] = (S.album[t] || 0) + 1; quest("deliver", 1); quest("earn", v); EX.onDeliver(t); EX2.onDeliver();
     if (S.album[t] === 1) toast("📖 Neue Album-Karte:<br>" + ITEMS[t].name, 2);
   }
   if (!S.storage.length) procT = Math.min(procT, 1);
@@ -286,6 +288,7 @@ function step(dt) {
   autosave += dt; if (autosave > 5) { autosave = 0; save(); checkDaily(); }
   lbT -= dt; if (lbT <= 0) { lbT = 120; lbSubmit().catch(() => {}); }
   EX.step(dt, time);
+  EX2.step(dt, time);
   if (EX.isXmas() && storm <= 0 && snow.length < 70 && Math.random() < .5) snow.push({ x: Math.random() * (OW + 200), y: -10, vx: rnd(-30, -10), vy: rnd(40, 90), r: rnd(1, 2.6) });
 }
 function startStorm() { storm = 30; toast("🌨️ Schneesturm!<br>30 Sekunden doppelte Funde!"); }
@@ -336,6 +339,7 @@ function drawOverlay(night) {
   // Schnee
   if (snow.length) { g.fillStyle = "rgba(255,255,255,.85)"; for (const s of snow) { g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.28); g.fill(); } g.fillStyle = "rgba(220,235,255,.1)"; g.fillRect(0, 0, OW, OH); }
   EX.overlay(g, R3.project, OW, OH);
+  EX2.overlay(g, R3.project, OW, OH);
   // Joystick
   if (joy.on) { g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 3; g.beginPath(); g.arc(joy.ox, joy.oy, 55, 0, 6.28); g.stroke(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(d, 55); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(joy.ox + (d ? dx / d * m : 0), joy.oy + (d ? dy / d * m : 0), 24, 0, 6.28); g.fill(); }
 }
@@ -466,7 +470,10 @@ function showSettings() {
   sheet(head("⚙️ Einstellungen", 1) + `
     <div class="card"><div class="ic">🎵</div><div class="tx"><b>Musik</b></div><button class="buy blue" data-act="music">${S.music ? "An" : "Aus"}</button></div>
     <div class="card"><div class="ic">🔊</div><div class="tx"><b>Geräusche</b><br><small>Motor, Meer, Möwen, Eis</small></div><button class="buy blue" data-act="sound">${S.sound ? "An" : "Aus"}</button></div>
+    <div class="card"><div class="ic">🧑‍✈️</div><div class="tx"><b>Kapitän spricht</b><br><small>Sprachausgabe bei Missionen und Ereignissen</small></div><button class="buy blue" data-act="voice">${S.ex2.voice !== false ? "An" : "Aus"}</button></div>
     <div class="card"><div class="ic">📳</div><div class="tx"><b>Vibration</b></div><button class="buy blue" data-act="vib">${S.vib ? "An" : "Aus"}</button></div>
+    <div class="card"><div class="ic">🎥</div><div class="tx"><b>Kamera</b><br><small>Tipp: Doppelt auf den Bildschirm tippen wechselt die Kamera.</small></div><button class="buy blue" data-act="cam">${CAMN[S.ex2.cam || "standard"]}</button></div>
+    <div class="card"><div class="ic">🔋</div><div class="tx"><b>Akku-Sparmodus</b><br><small>30 Bilder/s und Grafik „Mittel“ · Akku: ${EX2.battery()}</small></div><button class="buy blue" data-act="eco">${S.ex2.eco ? "An" : "Aus"}</button></div>
     <div class="card"><div class="ic">🖥️</div><div class="tx"><b>Grafik</b><br><small>Ultra = volle Bildschirmauflösung und feinste Schatten. Bei Ruckeln: Hoch oder Mittel.</small></div><button class="buy blue" data-act="gfx">${q[S.gfx] || "Ultra"}</button></div>
     <div class="card"><div class="ic">🔄</div><div class="tx"><b>Nach Update suchen</b><br><small>Version ${ver}${IS_TEST ? " (Test)" : ""}</small></div><button class="buy blue" data-act="update">Prüfen</button></div>
     <div class="card"><div class="ic">📊</div><div class="tx"><b>Statistik</b><br><small>Insgesamt verdient: ${fmt(S.total)} 💰<br>Eisschollen gebrochen: ${fmt(S.broken)}<br>Tiere gerettet: ${S.rescued}<br>Wikingerschiff: ${S.boss ? "befreit ✅" : "noch eingefroren"}</small></div></div>
@@ -478,7 +485,7 @@ function showTest() {
   sheet(head("🧪 Test-Menü") + `<div style="display:flex;flex-wrap:wrap;justify-content:center">
     ${t("m1", "+10 Tsd 💰")}${t("m2", "+1 Mio 💰")}${t("m3", "+1 Mrd 💰")}${t("m4", "+100 Mrd 💰")}${t("st", "+25 ⭐")}${t("zones", "Alle Zonen frei")}${t("ups", "Ausbau +5 Stufen")}
     ${t("allb", "Alle Gebäude + Personal")}${t("cargo", "Laderaum füllen")}${t("storm", "Schneesturm starten")}${t("night", "Tageszeit +2 Min")}${t("gold", "Goldene Scholle in der Nähe")}
-    ${t("quests", "Aufträge fertig")}${t("album", "Album +50 je Karte")}${t("off", "1 h offline simulieren")}${t("respawn", "Eis sofort nachfrieren")}${t("boss", "Boss zurücksetzen")}${t("bear", "Eisbär holen")}${t("kraken", "Kraken (Zone 4)")}${t("whale", "Wal")}${t("frei", "Frachter sofort")}${t("wetter", "Wetter wechseln")}${t("spot", "Kiste neben Schiff")}${t("gifts", "Geschenke verteilen")}${t("resfast", "Forschung sofort fertig")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
+    ${t("quests", "Aufträge fertig")}${t("album", "Album +50 je Karte")}${t("off", "1 h offline simulieren")}${t("respawn", "Eis sofort nachfrieren")}${t("boss", "Boss zurücksetzen")}${t("bear", "Eisbär holen")}${t("kraken", "Kraken (Zone 4)")}${t("whale", "Wal")}${t("frei", "Frachter sofort")}${t("wetter", "Wetter wechseln")}${t("spot", "Kiste neben Schiff")}${t("gifts", "Geschenke verteilen")}${t("resfast", "Forschung sofort fertig")}${t("sos", "SOS jetzt")}${t("konvoi", "Konvoi jetzt")}${t("kalben", "Eisberg kalbt")}${t("hai", "Hai/Orca")}${t("tut", "Tutorial neu")}${t("mis", "Mission +1")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
 }
 function testAction(k) {
   if (k === "m1") S.money += 1e4; if (k === "m2") S.money += 1e6; if (k === "m3") S.money += 1e9; if (k === "m4") S.money += 1e11; if (k === "st") S.stars += 25;
@@ -503,6 +510,9 @@ function testAction(k) {
   if (k === "spot") W.spots.push({ x: ship.x + 40, y: ship.y - 40, t: 0 });
   if (k === "gifts") { blocks.forEach(b => { if (b.alive && !b.boss && Math.random() < .08) b.gift = true; }); }
   if (k === "resfast") { if (S.ex.resNow) S.ex.resNow.end = Date.now(); }
+  const W2 = EX2.world;
+  if (k === "sos") W2.rescueT = 0; if (k === "konvoi") W2.convoyT = 0; if (k === "kalben") W2.calveT = 0; if (k === "hai") W2.predT = 0;
+  if (k === "tut") { S.ex2.tut = 0; } if (k === "mis") S.ex2.mission = Math.min(S.ex2.mission + 1, EX2.MISSIONS.length);
   if (k === "fps") { const f = $("fps"); f.style.display = f.style.display === "block" ? "none" : "block"; }
   if (k === "reset") { localStorage.removeItem(SAVE_KEY); S = freshSave(); save(); location.reload(); return; }
   save(); hudCache = ""; toast("🧪 erledigt", 1);
@@ -540,6 +550,9 @@ $("panel").addEventListener("click", e => {
   if (act === "lbsave") { const n = ($("lbName").value || "").trim(); if (n.length < 2) { toast("Name zu kurz", 1.5); return; } S.lbName = n.slice(0, 16); ensureId(); save(); return showLb(); }
   if (act === "sound") { S.sound = !S.sound; setOpts({ sound: S.sound }); save(); return showSettings(); }
   if (act === "music") { S.music = !S.music; setOpts({ music: S.music }); save(); return showSettings(); }
+  if (act === "voice") { S.ex2.voice = S.ex2.voice === false; setOpts({ voice: S.ex2.voice }); save(); return showSettings(); }
+  if (act === "cam") { cycleCam(); return showSettings(); }
+  if (act === "eco") { S.ex2.eco = !S.ex2.eco; if (S.ex2.eco) { S.gfx = "mittel"; R3.setQuality("mittel"); } save(); return showSettings(); }
   if (act === "vib") { S.vib = !S.vib; save(); return showSettings(); }
   if (act === "gfx") { S.gfx = { ultra: "hoch", hoch: "mittel", mittel: "ultra" }[S.gfx] || "ultra"; R3.setQuality(S.gfx); save(); return showSettings(); }
   if (act === "update") { if (AND && AND.checkUpdate) AND.checkUpdate(); else toast("Updates gibt es nur in der App."); return; }
@@ -549,6 +562,7 @@ $("panel").addEventListener("click", e => {
 $("btnUp").onclick = () => { initAudio(); showUpgrades(); };
 $("btnStation").onclick = () => { initAudio(); showStation(); };
 $("btnShip").onclick = () => { initAudio(); showShips(); };
+$("mission").onclick = () => { initAudio(); EX2.openMission(); };
 $("btnZone").onclick = () => { initAudio(); showZones(); };
 $("btnMenu").onclick = () => { initAudio(); showMore(); };
 $("btnTest").onclick = () => { initAudio(); showTest(); };
@@ -564,12 +578,13 @@ function hud(night) {
   $("btnTurbo").style.setProperty("--p", tp + "%"); $("btnTurbo").classList.toggle("on", turboT > 0);
   $("btnAuto").style.display = S.crew.kapitaen ? "flex" : "none"; $("btnAuto").classList.toggle("on", !!S.auto);
   $("dayIcon").textContent = ZONES[S.zone].night ? "🌌" : night > .7 ? "🌙" : night > .15 ? "🌅" : "☀️";
-  const h = Math.floor(S.money) + "|" + S.stars + "|" + c + "|" + cap + "|" + S.zone + "|" + (S.daily && S.daily.q.map(q => q.done + "" + q.claimed).join());
+  const h = Math.floor(S.money) + "|" + EX2.missionChip() + "|" + S.stars + "|" + c + "|" + cap + "|" + S.zone + "|" + (S.daily && S.daily.q.map(q => q.done + "" + q.claimed).join());
   if (h === hudCache) return; hudCache = h;
   $("money").textContent = "💰 " + fmt(S.money); $("stars").textContent = "⭐ " + S.stars;
   $("cargoBar").style.width = (c / cap * 100) + "%"; $("cargoBar").classList.toggle("full", c >= cap);
   $("cargoTxt").textContent = c >= cap ? "📦 Voll! Zurück zur Station" : "Laderaum " + c + " / " + cap;
   $("zoneName").textContent = "🧭 Zone " + (S.zone + 1) + ": " + ZONES[S.zone].name;
+  $("mission").textContent = EX2.missionChip(); $("mission").style.display = $("mission").textContent ? "block" : "none";
   $("btnShip").classList.toggle("dot", SHIPS.some((c, i) => !S.ships.includes(i) && S.money >= c.cost) || Object.keys(ACC).some(k => !S.acc[k] && !(ACC[k].minShip && S.shipCls < ACC[k].minShip) && (ACC[k].stars ? S.stars >= ACC[k].stars : S.money >= ACC[k].cost)));
   $("btnUp").classList.toggle("dot", Object.keys(UPS).some(k => S.lv[k] < UPS[k].max && S.money >= upCost(k)));
   $("btnStation").classList.toggle("dot", Object.keys(BUILD).some(k => !S.bld[k] && S.money >= BUILD[k].cost && (!BUILD[k].need || S.bld[BUILD[k].need])) || Object.keys(CREW).some(k => !S.crew[k] && S.money >= CREW[k].cost));
@@ -587,6 +602,10 @@ const endPt = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
 ov.addEventListener("pointerup", endPt, true); ov.addEventListener("pointercancel", endPt, true);
 ov.addEventListener("wheel", e => { e.preventDefault(); setZoom(S.zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 $("zIn").onclick = () => setZoom(S.zoom / 1.25); $("zOut").onclick = () => setZoom(S.zoom * 1.25);
+const CAMS = ["standard", "nah", "oben"], CAMN = { standard: "Schräg von oben", nah: "Nah hinter dem Schiff", oben: "Draufsicht" };
+let lastTap = 0, lastTapX = 0, lastTapY = 0;
+function cycleCam() { S.ex2.cam = CAMS[(CAMS.indexOf(S.ex2.cam || "standard") + 1) % 3]; R3.setCamMode(S.ex2.cam); toast("🎥 Kamera: " + CAMN[S.ex2.cam], 1.4); save(); }
+ov.addEventListener("pointerdown", e => { const now = performance.now(); if (now - lastTap < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30 && pts.size <= 1) { cycleCam(); lastTap = 0; } else { lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY; } }, true);
 ov.addEventListener("pointerdown", e => { initAudio(); if (joy.on || pinch) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (_) {} if (!S.helpSeen) { S.helpSeen = true; helpT = 2.5; } });
 ov.addEventListener("pointermove", e => { if (joy.on && !pinch && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
 const endJoy = e => { if (e.pointerId === joy.id) joy.on = false; };
@@ -600,21 +619,25 @@ function prestigeReset() {
   S.money = 0; for (const k in S.lv) S.lv[k] = 0; S.unlocked = ZONES.map((z, i) => i === 0); S.bld = {}; S.crew = {}; S.storage = []; S.cargo = []; S.boss = false; S.auto = false;
   S.ex.tugs = 0; S.ex.orders = []; travel(0); hudCache = "";
 }
-EX.init({ get S() { return S; }, ship, blocks: () => blocks, bergs: () => bergs, items: () => items, zone: () => ZONES[S.zone], near, toast, snd, vib, floatTxt, save, sheet, head, closeSheet,
+const API = { get S() { return S; }, ship, blocks: () => blocks, bergs: () => bergs, items: () => items, zone: () => ZONES[S.zone], near, toast, snd, vib, floatTxt, save, sheet, head, closeSheet,
   openPanel: () => openPanel, showStation, valMult, shipDps, shipScale, cargoCap, procRate, BEST: () => BEST, pickItem, makeGold, breakBlock, quest, R3, R3x: X3, sb, IS_TEST, today, itemImg, prestigeReset,
-  bow: () => { const sc = shipScale(); return { x: ship.x + Math.sin(ship.a) * 30 * sc, y: ship.y - Math.cos(ship.a) * 30 * sc, dps: shipDps() * (turboT > 0 ? 3 : 1) }; } });
+  bow: () => { const sc = shipScale(); return { x: ship.x + Math.sin(ship.a) * 30 * sc, y: ship.y - Math.cos(ship.a) * 30 * sc, dps: shipDps() * (turboT > 0 ? 3 : 1) }; },
+  night: () => nightLevel(), setGfx: q => { S.gfx = q; R3.setQuality(q); } };
+EX.init(API); EX2.init(API);
 R3.init($("gl"), S.gfx);
-X3.init();
+X3.init(); X32.init(); R3.setCamMode(S.ex2.cam || "standard");
 R3.onRender(st => X3.render(st, Object.assign(EX.renderState(), { FR: EX.freighterPos() })));
 resize(); R3.setZoom(S.zoom || 1);
 R3.setShip(S.shipCls, S.acc); R3.setSkin(skin());
 R3.buildStation(S.bld, dockR());
 buildZone(); checkDaily(); offline();
-setOpts({ sound: S.sound, music: S.music });
+setOpts({ sound: S.sound, music: S.music, voice: S.ex2.voice !== false });
 if (S.helpSeen) $("help").style.opacity = 0;
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function loop(now) {
+  if (S.ex2.eco && now - last < 31) { requestAnimationFrame(loop); return; }
   let dt = (now - last) / 1000; last = now; if (dt > .1) dt = .1;
+  EX2.perf(dt);
   step(dt);
   const night = nightLevel();
   R3.setShip(S.shipCls, S.acc); R3.setSkin(skin()); R3.buildStation(S.bld, dockR());
@@ -626,4 +649,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 // Für Tests im Browser
-window.G = { EX, showShips, get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };
+window.G = { EX, EX2, showShips, get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };

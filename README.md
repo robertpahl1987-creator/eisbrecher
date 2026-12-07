@@ -33,6 +33,8 @@ Welt: Eisbären-Diebe, Kraken-Boss (Mammut-Graben), Treibeis und Strömung, Wale
 Gischt am Bug, Eis zerbricht in echte Stücke, Weihnachts-Event im Dezember (Geschenke im Eis, Weihnachtsbaum, Weihnachtsmann-Skin).
 Wirtschaft: Frachtschiff-Export (Export-Kai), Schlepper-Flotte, Forschungslabor, Polarforscher-Bestellungen, Taucher-U-Boot für versunkene Kisten,
 Expedition (Prestige), Glücksrad, Erfolge, Schiffs-Sammlung, Wochen-Wettbewerb (Supabase-Tabelle `eb_woche`).
+Update 1: Kampagne mit Kapitän Jansen (15 Missionen, Sprachausgabe), Tutorial, Rettungseinsätze, Konvoi, Eisberg-Kalben, Haie & Orcas,
+Kamera-Modi (Doppeltipp), automatische Grafikanpassung, Akku-Sparmodus, Musik-Stimmungen je Zone.
 
 ## Technik
 

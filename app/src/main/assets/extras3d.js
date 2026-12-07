@@ -44,7 +44,7 @@ function buildZoneExtras(zi) {
   const it = iceTex(1 + zi), m = it.map.clone(), n = it.normal.clone(); m.needsUpdate = n.needsUpdate = true; m.repeat.set(1 / 64, 1 / 64); n.repeat.set(1 / 64, 1 / 64);
   const mat = new THREE.MeshPhysicalMaterial({ color: C(z.ice[1]).lerp(C("#ffffff"), .4), map: m, normalMap: n, roughness: .3, clearcoat: .8, clearcoatRoughness: .12 });
   // Treibeis
-  driftMesh = new THREE.InstancedMesh(c.iceGeo || new THREE.CylinderGeometry(30, 30, 12, 7), mat, 16); driftMesh.castShadow = driftMesh.receiveShadow = true; driftMesh.frustumCulled = false; zroot.add(driftMesh);
+  driftMesh = new THREE.InstancedMesh(c.iceGeo || new THREE.CylinderGeometry(30, 30, 12, 7), mat, 48); driftMesh.count = 0; driftMesh.castShadow = driftMesh.receiveShadow = true; driftMesh.frustumCulled = false; zroot.add(driftMesh);
   if (c.iceGeo) { const cols = c.iceGeo.attributes.color; if (cols) driftMesh.material.vertexColors = true; }
   // Eisbrocken
   const sh = new THREE.Shape(); const pts = 7; for (let i = 0; i < pts; i++) { const a = i / pts * 6.283, r = 9 * (.7 + Math.random() * .3); i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -181,7 +181,7 @@ export function render(st, X) {
   const sh = st.ship, sc = c.ship.scale.x, hx = Math.sin(sh.a), hy = -Math.cos(sh.a);
   if (sh.sp > 60) { gischtT -= dt; if (gischtT <= 0) { gischtT = .03; const bx = sh.x + hx * 40 * sc, by = sh.y + hy * 40 * sc, n = Math.min(4, Math.ceil(sh.sp / 80)); c.fxSpray(bx, by, sh.a + 1.4, n); c.fxSpray(bx, by, sh.a - 1.4, n); if (Math.random() < .15) c.fxRing(bx, by, 6 * sc, .7); } }
   // Treibeis
-  if (driftMesh) { W.drift.forEach((d, i) => { if (!d.alive) { driftMesh.setMatrixAt(i, ZERO); return; } const s = d.r / 36, dmg = 1 - d.hp / d.max; tmpQ.setFromEuler(tmpE.set(Math.sin(t + i) * .02, d.rot, 0)); tmpM.compose(tmpV.set(d.x + (d.hit > 0 ? (Math.random() - .5) * 2 : 0), Math.sin(t * 1.3 + i) * .8 - dmg * 4, d.y), tmpQ, tmpS.set(s, 1, s)); driftMesh.setMatrixAt(i, tmpM); }); driftMesh.instanceMatrix.needsUpdate = true; }
+  if (driftMesh) { driftMesh.count = Math.min(48, W.drift.length); W.drift.forEach((d, i) => { if (i >= 48) return; if (!d.alive) { driftMesh.setMatrixAt(i, ZERO); return; } const s = d.r / 36, dmg = 1 - d.hp / d.max; tmpQ.setFromEuler(tmpE.set(Math.sin(t + i) * .02, d.rot, 0)); tmpM.compose(tmpV.set(d.x + (d.hit > 0 ? (Math.random() - .5) * 2 : 0), Math.sin(t * 1.3 + i) * .8 - dmg * 4, d.y), tmpQ, tmpS.set(s, 1, s)); driftMesh.setMatrixAt(i, tmpM); }); driftMesh.instanceMatrix.needsUpdate = true; }
   // Eisbrocken
   if (chunkMesh) { for (let i = 0; i < chunkData.length; i++) { const d = chunkData[i]; if (!d.on) continue; d.t += dt; if (d.t > d.life) { d.on = false; chunkMesh.setMatrixAt(i, ZERO); continue; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= Math.pow(.35, dt); d.vy *= Math.pow(.35, dt); d.rot += d.vr * dt;

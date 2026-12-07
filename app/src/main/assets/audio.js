@@ -1,6 +1,6 @@
 // ================== Ton: Effekte, Musik, Motor, Wellen, Möwen ==================
 let AC = null, echoIn, master, sfxBus, musicBus, ambBus, engOsc, engOsc2, engGain, waveGain, noiseBuf;
-const opts = { sound: true, music: true };
+const opts = { sound: true, music: true, voice: true };
 let musicTimer = null, nextNote = 0, step = 0, chordIx = 0, gullT = 8;
 
 export function setOpts(o) {
@@ -85,19 +85,38 @@ export function snd(type) {
 }
 
 // Musik: ruhige, arktische Klangflächen mit Glockentönen (pentatonisch, endlos)
-const CHORDS = [[57, 64, 69, 72], [53, 60, 65, 69], [55, 62, 67, 71], [52, 59, 64, 67]];
-const SCALE = [69, 72, 74, 76, 79, 81, 84, 86];
+// Musik-Stimmungen: je nach Zone, Tageszeit und Gefahr
+const MOODS = {
+  hell:     { ch: [[57, 64, 69, 72], [53, 60, 65, 69], [55, 62, 67, 71], [52, 59, 64, 67]], sc: [69, 72, 74, 76, 79, 81, 84, 86], beat: .42, p: [.7, .28] },
+  nacht:    { ch: [[57, 60, 64, 69], [53, 57, 60, 65], [50, 57, 62, 65], [52, 55, 59, 64]], sc: [69, 71, 72, 76, 77, 81], beat: .6, p: [.55, .15] },
+  vulkan:   { ch: [[52, 55, 59, 64], [53, 57, 60, 65], [52, 55, 59, 62], [50, 53, 57, 62]], sc: [64, 65, 67, 71, 72, 76], beat: .5, p: [.6, .25] },
+  atlantis: { ch: [[60, 64, 67, 71], [62, 66, 69, 72], [57, 61, 64, 69], [59, 62, 66, 71]], sc: [72, 74, 76, 78, 79, 83, 86], beat: .34, p: [.8, .4] },
+  gefahr:   { ch: [[57, 60, 63, 69], [56, 59, 62, 68], [57, 60, 63, 69], [58, 61, 64, 70]], sc: [69, 70, 72, 75, 76], beat: .3, p: [.9, .5] }
+};
+let mood = MOODS.hell;
+export function setMood(name) { if (MOODS[name] && MOODS[name] !== mood) { mood = MOODS[name]; step = 0; } }
+// Sprache: Android-Sprachausgabe (App) oder Browser-Sprachausgabe
+export function speak(text) {
+  if (!opts.voice) return;
+  try { if (typeof Android !== "undefined" && Android.speak) { Android.speak(text); return; } } catch (e) {}
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.05; u.pitch = .8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function musicTick() {
   if (!AC || !opts.music || AC.state !== "running") return;
   const now = AC.currentTime;
   if (nextNote < now) nextNote = now + .05;
   while (nextNote < now + .3) {
-    const beat = .42;
-    if (step % 16 === 0) { pad(CHORDS[chordIx % CHORDS.length], nextNote, beat * 16); chordIx++; }
-    if (Math.random() < (step % 4 === 0 ? .7 : .28)) bell(SCALE[Math.floor(Math.random() * SCALE.length)] - (Math.random() < .3 ? 12 : 0), nextNote);
+    const beat = mood.beat;
+    if (step % 16 === 0) { pad(mood.ch[chordIx % mood.ch.length], nextNote, beat * 16); chordIx++; }
+    if (Math.random() < (step % 4 === 0 ? mood.p[0] : mood.p[1])) bell(mood.sc[Math.floor(Math.random() * mood.sc.length)] - (Math.random() < .3 ? 12 : 0), nextNote);
+    if (mood === MOODS.gefahr && step % 2 === 0) drum(nextNote, step % 8 === 0);
     nextNote += beat; step++;
   }
+}
+function drum(t, accent) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(accent ? 110 : 80, t); o.frequency.exponentialRampToValueAtTime(40, t + .25);
+  g.gain.setValueAtTime(accent ? .18 : .1, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + .32);
 }
 function pad(notes, t, dur) {
   for (const n of notes) {
