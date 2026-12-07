@@ -1,37 +1,13 @@
-# 🌲 Waldbaron – Vom Axtschwinger zum Holz-Tycoon
+# 🌲 Waldbaron – Siedler-Aufbauspiel
 
-Ein 3D-Aufbauspiel im Stil von „Bulldozer Master“ – mit einer Figur im Wald:
-Du fällst Bäume, trägst die Stämme zum Sägewerk und baust ein Holzimperium auf.
+Baue aus einem Kontor im Wald eine ganze Stadt. Siedler fällen Bäume, sägen Bretter, brechen Steine,
+fischen, jagen, backen Brot, schmieden Werkzeug und handeln mit Möbeln – alles sichtbar in 3D.
+Freie Siedler sind Träger und bringen die Waren dorthin, wo sie gebraucht werden.
 
-> Dieses Repository hieß früher „Eisbrecher-König“. Das Spiel wurde komplett zum Waldbaron umgebaut;
-> der alte Stand liegt in der Git-Historie. Die App-Kennung und die APK-Namen sind gleich geblieben, damit das Auto-Update funktioniert.
+- Android-App mit Test-App (lila, Test-Menü) und Spiel für alle – Auto-Update über GitHub Releases
+- Grafik-Datenpaket (~160 MB, echte CC0-Scans) wird beim ersten Start einmalig geladen
+- 18 Gebäude, 13 Waren, Gebiet mit Wachtürmen, Hunger & Wachstum, 19 Aufträge von Förster Hansen
+- Rangliste über Supabase
 
-## Download
-
-Unter **Releases** liegen nach jedem Build zwei Apps:
-
-| Datei | Für wen | Besonderheit |
-|---|---|---|
-| `Eisbrecher-Test.apk` | nur zum Testen | Waldbaron TEST: Test-Menü 🧪, lila Symbol |
-| `Eisbrecher.apk` | für alle Spieler | Waldbaron ohne Test-Menü |
-
-## Spielablauf
-
-1. Finger ziehen = Figur steuern; an einem Baum fällt die Figur ihn automatisch
-2. Stämme einsammeln (stapeln sich auf der Kraxe bzw. dem Fahrzeug)
-3. Zur gelben Abgabe am Sägewerk bringen – daraus wird Geld
-4. Ausbauen: Kraft, Rucksack, Schuhe, Spaltkeil, Sägewerk, Holzqualität, Waldarbeiter
-
-**Werkstatt:** Axt → Bügelsäge → Kettensäge → Profi-Kettensäge → Laser-Säge, dazu Outfits
-**Fahrzeuge:** Schubkarre, Quad mit Anhänger, Traktor, Forwarder, Harvester, Holz-Hubschrauber
-**Gebäude:** Fahrzeughalle, Lagerhalle, Hobelwerk, Lkw-Rampe, Baumschule, Schreinerei, Waldfeuerwehr, Papierfabrik, Pelletwerk
-**Wälder:** Kiefernwald, Birkenhain, Herbstwald, verschneiter Bergwald, Mammutbaum-Tal, Regenwald, Kristallwald
-**Ereignisse:** Waldbrand, Sturm, Regen, Borkenkäfer, Bär am Holzstapel, Wildtiere, Nachwachsen/Aufforsten
-**Außerdem:** Missionen mit Förster Hansen (Sprachausgabe), Tutorial, tägliche Aufträge, Holz-Lkw-Export, Tag/Nacht, Rangliste, Kamera-Modi (Doppeltipp), Zoom, Akku-Sparmodus
-
-## Technik
-
-- `app/src/main/assets/`: `main.js` (Logik & Menüs), `render3d.js` (3D mit Three.js), `data.js`, `textures.js`, `audio.js`
-- Im Browser testen: Ordner per Webserver ausliefern, `index.html?test=1` öffnen
-- Android: WebView-Hülle (`probe` = Test-App, `spiel` = Spiel), Build per GitHub Actions bei jedem Push auf `main`
-- Rangliste: Supabase-Funktionen `eb_submit` / `eb_top`
+Code: `app/src/main/assets` (main.js = Spiellogik, scene3d.js = 3D, data.js = Gebäude & Waren, mapgen.js = Karte).
+Grafik-Werkzeuge: siehe `tools/README.md`.

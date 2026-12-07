@@ -5,7 +5,7 @@ import * as THREE from "./three.module.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { PAK, pbr } from "./pak.js";
-import { WW, FOREST_Y, WH } from "./data.js";
+const WW = 1200, FOREST_Y = 1660, WH = 2060; // alte Kartenmaße (nur für Vögel/Unterholz)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -204,7 +204,7 @@ export function instProp(id, mats, opt = {}) {
 }
 export const place = (x, z, s, ry = 0, y = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), tmpQ.setFromEuler(tmpE.set(rx, ry, rz)).clone(), V(s, s, s));
 // Ein einzelnes Teilnetz zentriert auf den Ursprung (für Felsen aus einem Set)
-function subCentered(id, k) {
+export function subCentered(id, k) {
   const src = PAK.props[id]; if (!src) return null; src.updateMatrixWorld(true); const ms = []; src.traverse(o => { if (o.isMesh) ms.push(o); });
   const m = ms[k % ms.length]; const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(V()); geo.translate(-c.x, -geo.boundingBox.min.y, -c.z); return new THREE.Mesh(geo, m.material);
 }

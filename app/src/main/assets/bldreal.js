@@ -173,3 +173,4 @@ export function cottage(g, v) {
   const fw = M("rough_wood", 0x8a6a4a); for (let x = -w / 2; x <= w / 2; x += 8) box(g, 1.2, 7, 1.2, fw, x, 3.5, -d / 2 - 12, 6); box(g, w, 1, .8, fw, 0, 5.5, -d / 2 - 12, 6); box(g, w, 1, .8, fw, 0, 2.5, -d / 2 - 12, 6);
   const top = new THREE.Object3D(); top.position.set(w / 4, 23 + d / 2 * .75 + 6, 3); g.add(top); chimney(g, w / 4, 23 + d / 4, 3, d / 2 * .75 + 4); return top;
 }
+export { add, box, gableRoof, shedRoof, windowAt, barnDoor, rollDoor, lamp, gutter, chimney, stoneBase, timberFrame, glass, steel, lampMat };

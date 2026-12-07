@@ -93,32 +93,40 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
 <style>.lbtn{font:700 16px system-ui;padding:12px 22px;border:0;border-radius:14px;background:linear-gradient(#66bb6a,#2e7d32);color:#fff;box-shadow:0 3px 0 #1b5e20}.lbtn.alt{background:#3e4a34;box-shadow:none;font-size:13px;opacity:.85}</style>
 <canvas id="ov"></canvas>
 <div id="hud">
-  <div class="row"><div class="pill" id="money">💰 0</div><div class="pill" id="stars">⭐ 0</div></div>
-  <div id="cargoWrap"><div id="cargoBar"></div><div id="cargoTxt">🪵 Stämme 0/6</div></div>
-  <div id="zoneName"></div>
+  <div id="hudRes" class="pill"></div>
+  <div id="rank"></div>
   <div id="mission"></div>
 </div>
-<div id="dayIcon">☀️</div>
-<div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button></div>
-<div id="banner"></div>
-<div id="placeBar"><div id="placeName"></div><small>Tippe oder ziehe auf eine freie Stelle am Holzplatz. Grün = passt.</small>
-<div style="display:flex;gap:8px;margin-top:8px"><button id="placeRot">↻ Drehen</button><button id="placeOk">✔ Fertig</button><button id="placeNo">✖ Abbrechen</button></div></div>
-<style>#placeBar{position:fixed;left:10px;right:10px;bottom:90px;z-index:40;display:none;flex-direction:column;background:rgba(20,30,14,.92);color:#fff;border-radius:16px;padding:12px 14px;font:600 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4)}#placeBar.on{display:flex}#placeBar button{flex:1;font:700 15px system-ui;padding:10px;border:0;border-radius:12px;background:#3e4a34;color:#fff}#placeBar #placeOk{background:linear-gradient(#66bb6a,#2e7d32)}</style>
-<div id="help" style="opacity:0"></div>
+<div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button><button id="rotL">⟲</button><button id="rotR">⟳</button></div>
+<div id="placeBar"><div id="placeName"></div><small id="placeHint"></small><small style="opacity:.75">Tippe auf die Karte, um den Bauplatz zu wählen. Verschieben mit einem Finger geht weiter.</small>
+<div style="display:flex;gap:8px;margin-top:8px"><button id="placeOk">🏗️ Bauen</button><button id="placeNo">✖ Abbrechen</button></div></div>
+<div id="info"></div>
 <div id="toast"></div>
 <div id="fps"></div>
 <div id="testTag">TEST-VERSION</div>
-<div id="captain"></div>
-<button class="fab" id="btnSprint">🏃</button>
+<div id="captain"><div class="cap-face">🧔</div><div class="cap-txt" id="capTxt"></div><button id="capOk">OK</button></div>
 <div id="nav">
-  <button id="btnUp"><span>⬆️</span>Ausbau</button>
-  <button id="btnTool"><span>🪓</span>Werkstatt</button>
-  <button id="btnVeh"><span>🚜</span>Fahrzeuge</button>
-  <button id="btnBld"><span>🏭</span>Gebäude</button>
-  <button id="btnMenu"><span>☰</span>Mehr</button>
-  <button id="btnTest" style="display:none"><span>🧪</span>Test</button>
+  <button id="btnBuild"><span>🏗️</span>Bauen</button>
+  <button id="btnStock"><span>📦</span>Lager</button>
+  <button id="btnMis"><span>📜</span>Aufträge</button>
+  <button id="btnMore"><span>☰</span>Mehr</button>
 </div>
 <div id="sheet"><div id="panel"></div></div>
+<style>
+#ov{pointer-events:auto}
+#hudRes{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;pointer-events:auto;justify-content:center}
+#hudRes .neg,.neg{color:#ff8a80}
+#rank{text-align:center;font-size:12px;margin-top:5px;font-weight:700;text-shadow:0 1px 3px #000}
+#zoomBox{top:calc(env(safe-area-inset-top) + 120px)}
+#placeBar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 86px);z-index:40;display:none;flex-direction:column;gap:3px;background:rgba(20,30,14,.93);color:#fff;border-radius:16px;padding:12px 14px;font:600 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#placeBar.on{display:flex}#placeBar button{flex:1;font:800 16px system-ui;padding:12px;border:0;border-radius:12px;background:#3e4a34;color:#fff}#placeBar #placeOk{background:linear-gradient(#66bb6a,#2e7d32)}
+#info{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 86px);z-index:30;display:none;flex-direction:column;gap:5px;background:rgba(20,30,14,.93);border:1px solid #9ccc65;border-radius:16px;padding:12px 14px;font-size:14px}
+#info.on{display:flex}#info .ih{display:flex;align-items:center}#info .ih b{flex:1;font-size:17px}#info .ih button{border:0;background:#ffffff22;color:#fff;border-radius:10px;width:34px;height:34px;font-size:16px}#info .is{font-weight:700}#info small{opacity:.75}#info .buy{align-self:flex-start;margin-top:4px}
+.bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.bcard{border:0;border-radius:14px;padding:10px 4px;background:rgba(255,255,255,.08);color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+.bcard .bi{font-size:28px}.bcard small{font-size:11px;opacity:.9}.bcard.lock{opacity:.45}
+.srow{display:flex;gap:8px;align-items:baseline;padding:8px 10px;border-radius:10px}.srow:nth-child(odd){background:rgba(255,255,255,.05)}.srow span{flex:1}.srow small{opacity:.6;width:110px;text-align:right}
+</style>
 <script type="module" src="main.js"></script>
 </body>
 </html>
