@@ -1,7 +1,7 @@
 // ================== Waldbaron – Siedler-Aufbauspiel: Spiellogik, Menüs, Hauptschleife ==================
 import { fmt, N, T, WORLD, HQ_TILE, GOODS, FOOD, BDEF, BUILD_ORDER, BUILD_TIME, RANKS, MISSIONS, SEASONS, SEASON_LEN, SB_URL, SB_KEY } from "./data.js";
 import { initLife, drawRoads, syncCarts, syncKids, updateLife } from "./life.js";
-import { makeMap, GRASS, WATER, MOUNT, rng } from "./mapgen.js";
+import { makeMap, MAPS, MAP_ORDER, GRASS, WATER, MOUNT, rng } from "./mapgen.js";
 import * as R from "./scene3d.js";
 import { initAudio, snd, setOpts, updateAmbient, setMood, speak } from "./audio.js";
 
@@ -32,7 +32,9 @@ const stock = g => S.stock[g] || 0;
 const addStock = (g, n) => { S.stock[g] = Math.max(0, stock(g) + n); };
 
 // ================== Karte & Welt ==================
-const map = makeMap(S.seed);
+S.mapKind = S.mapKind || "wald"; const MAPD = MAPS[S.mapKind];
+const map = makeMap(S.seed, S.mapKind);
+const CAMP_KEY = "waldbaron_kampagne"; let camp = { unlocked: 1 }; try { camp = Object.assign(camp, JSON.parse(localStorage.getItem(CAMP_KEY) || "{}")); } catch (e) {}
 let trees = (S.trees ? S.trees.map(a => ({ x: a[0], z: a[1], g: a[2], k: a[3], sc: a[4], rot: a[5] })) : map.trees).map(t => ({ ...t, tx: Math.floor(t.x / T), ty: Math.floor(t.z / T), alive: true }));
 let rocks = S.rocks ? S.rocks.map(a => ({ tx: a[0], ty: a[1], x: (a[0] + .5) * T, z: (a[1] + .5) * T, n: a[2], v: a[3], rot: (a[0] * 7 + a[1]) % 6 })) : map.rocks;
 let fields = (S.fields || []).map(a => ({ tx: a[0], ty: a[1], g: a[2], farm: a[3] }));
@@ -236,6 +238,7 @@ function missionDone(m) {
   if (m.k === "stock") return stock(m.g) >= m.n; if (m.k === "soldiers") return P.filter(p => p.job === "soldier").length >= m.n; if (m.k === "beat") return (S.beat || 0) >= m.n; if (m.k === "made") return (S.made[m.g] || 0) >= m.n; return false;
 }
 function checkMission() {
+  if (!S.goalDone && S.pop >= MAPD.goal) { S.goalDone = true; const i = MAP_ORDER.indexOf(S.mapKind); if (i + 1 > camp.unlocked - 1 && i + 1 < MAP_ORDER.length) { camp.unlocked = i + 2; localStorage.setItem(CAMP_KEY, JSON.stringify(camp)); } const nx = MAPS[MAP_ORDER[i + 1]]; captain("Großartig! " + MAPD.n + " hat " + MAPD.goal + " Siedler – Kartenziel erreicht!" + (nx ? " Eine neue Karte ist frei: " + nx.ic + " " + nx.n + ". Du findest sie unter ☰ Mehr → Neue Karte. Du kannst aber auch hier weiterbauen." : " Du hast alle Karten geschafft!")); snd("quest"); }
   const m = MISSIONS[S.mission]; if (!m || !missionDone(m)) return;
   for (const g in m.r) addStock(g, m.r[g]); const rw = Object.entries(m.r).map(([g, n]) => n + " " + GOODS[g].ic).join(" · ");
   S.mission++; snd("quest"); vib([30, 50, 30]); const nx = MISSIONS[S.mission];
@@ -246,7 +249,7 @@ function captain(text) { $("capTxt").innerHTML = text; $("captain").classList.ad
 $("capOk").onclick = () => $("captain").classList.remove("on");
 
 // ================== Jahreszeiten & Wetter ==================
-const seasonIdx = () => Math.floor(S.time / SEASON_LEN) % 4;
+const seasonIdx = () => { const k = Math.floor(S.time / SEASON_LEN) % 4; return MAPD.winter ? [3, 0, 3, 3][k] : k; };
 let lastSeason = -1, rain = 0, rainT = 120 + Math.random() * 200, flash = 0;
 function updateWeather(dt) {
   const s = seasonIdx(); if (s !== lastSeason) { if (lastSeason >= 0) { toast(SEASONS[s][0] + " Es wird " + SEASONS[s][1] + "!" + (s === 3 ? "<br>Felder und Bäume ruhen, der See friert zu – Fischer fangen wenig." : ""), 3.5); say(["Der Frühling ist da!", "Sommer! Jetzt wächst alles.", "Herbst. Das Laub färbt sich.", "Winter! Sorgt für genug Vorräte."][s]); } lastSeason = s; R.setSeason(s); }
@@ -385,7 +388,7 @@ function showMissions() {
   sheet(h, "missions");
 }
 function showMore() {
-  sheet(head("☰ Mehr") + `<div class="mgrid"><button data-act="help"><span>❓</span>Anleitung</button><button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button><button data-act="newgame"><span>🗺️</span>Neue Karte</button>${IS_TEST ? `<button data-act="test" style="background:linear-gradient(#8e24aa,#4a148c)"><span>🧪</span>Test</button>` : ""}</div>`, "more");
+  sheet(head("☰ Mehr") + `<div class="mgrid"><button data-act="help"><span>❓</span>Anleitung</button><button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button><button data-act="newgame"><span>🗺️</span>Karten</button>${IS_TEST ? `<button data-act="test" style="background:linear-gradient(#8e24aa,#4a148c)"><span>🧪</span>Test</button>` : ""}</div>`, "more");
 }
 function showHelp() {
   sheet(head("❓ Anleitung", 1) + [
@@ -413,11 +416,15 @@ async function get4k() {
   window.onPak = (p, st, done, tot) => { if (st === "fehler") { card("❌ Abbruch – nochmal tippen"); return; } if (st === "fertig") { S.tex = "4kb"; save(); toast("💎 4K-Paket installiert! Wirkt nach dem nächsten Start.", 3); if (openPanel === "settings") showSettings(); return; } card(st === "laden" ? Math.round(done / 1048576) + " / " + Math.round(tot / 1048576) + " MB" : "Entpacken …"); };
   AND.pakDownloadTo("https://github.com/robertpahl1987-creator/eisbrecher/releases/download/daten/waldbaron-pak4k-" + v + ".zip", v, "pak4k");
 }
+function showMaps() {
+  sheet(head("🗺️ Karten & Kampagne", 1) + `<div class="card"><div class="ic">${MAPD.ic}</div><div class="tx"><b>Jetzt: ${MAPD.n}</b><br><small>Ziel: ${MAPD.goal} Siedler ${S.goalDone ? "✅" : "(" + S.pop + ")"}</small></div></div>` + MAP_ORDER.map((k, i) => { const m = MAPS[k], open = i < camp.unlocked; return `<div class="card" style="${open ? "" : "opacity:.5"}"><div class="ic">${m.ic}</div><div class="tx"><b>${i + 1}. ${m.n}</b><br><small>${m.d}<br>Ziel: ${m.goal} Siedler</small></div><button class="buy" data-act="map" data-k="${k}" ${open ? "" : "disabled"}>${open ? "Spielen" : "🔒"}</button></div>`; }).join(""), "maps");
+}
 function showTest() {
   const t = (k, l) => `<button class="buy purple" style="margin:3px" data-act="tst" data-k="${k}">${l}</button>`;
-  sheet(head("🧪 Test", 1) + `<div>${t("res", "+100 von allem")}${t("pop", "+20 Siedler")}${t("houses", "Wohnraum +40")}${t("sp1", "Tempo 1×")}${t("sp5", "Tempo 5×")}${t("night", "Tageszeit +2 Min")}${t("mis", "Auftrag +1")}${t("fps", "FPS")}</div>`, "test");
+  sheet(head("🧪 Test", 1) + `<div>${t("unl", "Alle Karten frei")}${t("res", "+100 von allem")}${t("pop", "+20 Siedler")}${t("houses", "Wohnraum +40")}${t("sp1", "Tempo 1×")}${t("sp5", "Tempo 5×")}${t("night", "Tageszeit +2 Min")}${t("mis", "Auftrag +1")}${t("fps", "FPS")}</div>`, "test");
 }
 function testAction(k) {
+  if (k === "unl") { camp.unlocked = MAP_ORDER.length; localStorage.setItem(CAMP_KEY, JSON.stringify(camp)); }
   if (k === "res") for (const g in GOODS) addStock(g, 100); if (k === "pop") { S.pop += 20; const hq = B.find(b => b.type === "hq"); for (let i = 0; i < 20; i++) spawnSettler(...bDoor(hq)); }
   if (k === "houses") S.bonusHouse = (S.bonusHouse || 0) + 40; if (k === "sp1") S.speed = 1; if (k === "sp5") S.speed = 5; if (k === "night") S.dayOffset += 120; if (k === "mis") S.mission++; if (k === "fps") $("fps").style.display = $("fps").style.display === "block" ? "none" : "block";
   toast("🧪 erledigt", 1);
@@ -432,7 +439,8 @@ $("panel").addEventListener("click", e => {
   if (act === "get4k") return get4k();
   if (act === "del4k") { if (AND && AND.pakDelete) AND.pakDelete("pak4k"); if (S.tex.startsWith("4k")) S.tex = "2k"; save(); return showSettings(); }
   if (act === "upd") return AND.checkUpdate();
-  if (act === "newgame") { if (confirm("Wirklich eine neue Karte beginnen? Dein jetziger Spielstand geht verloren.")) { localStorage.removeItem(SAVE_KEY); location.reload(); } return; }
+  if (act === "newgame") return showMaps();
+  if (act === "map") { if (!confirm("Neue Karte „" + MAPS[k].n + "“ beginnen? Dein jetziger Spielstand geht verloren.")) return; const keep = { sound: S.sound, music: S.music, voice: S.voice, vib: S.vib, gfx: S.gfx, tex: S.tex, lbName: S.lbName, lbId: S.lbId, lbSecret: S.lbSecret, introSeen: true }; localStorage.setItem(SAVE_KEY, JSON.stringify({ ...keep, mapKind: k })); location.reload(); return; }
   if (act === "lbsave") { const n = ($("lbName").value || "").trim().slice(0, 16); if (n.length >= 2) { S.lbName = n; save(); showLb(); } return; }
 });
 $("sheet").addEventListener("pointerdown", e => { if (e.target.id === "sheet") closeSheet(); });
@@ -496,7 +504,7 @@ async function boot() {
   const lb = $("loadBar"), lt = $("loadTxt");
   const ok = await ensurePak(lb, lt);
   if (ok) await R.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k", tex4k: has4k() && S.tex === "4kb" ? "boden" : has4k() && S.tex === "4ka" ? "alles" : null });
-  R.init($("gl"), S.gfx); onResize(); R.buildTerrain(map);
+  R.init($("gl"), S.gfx); onResize(); R.setDesert(!!MAPD.desert); R.buildTerrain(map);
   loadBuildings(); calcTerritory(); initLife(R.getScene(), R.heightAt, (x, z) => tileType(Math.floor(x / T), Math.floor(z / T)) === GRASS); drawRoads(roads, wear); setupEnemy(); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
   const hq = B.find(b => b.type === "hq"); if (S.cam) R.setCam(S.cam); else if (hq) { const [x, z] = bCenter(hq); R.setCam({ x, z: z + 40, d: 560, yaw: 0 }); }
   const ls = $("loading"); if (ls) ls.remove();

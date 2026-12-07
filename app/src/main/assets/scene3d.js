@@ -18,7 +18,8 @@ export const getScene = () => scene;
 // Jahreszeit: 0 Frühling, 1 Sommer, 2 Herbst, 3 Winter
 let season = 1, terrMat = null;
 const CROWN = [[[.28, .45, .62], [.92, .55, .78]], [[.3, .25, .9], [.25, .25, .92]], [[.09, .75, .72], [.12, .8, .7]], [[.55, .05, .95], [.1, .15, .75]]];
-export function setSeason(s) { season = s; drawTrees(); if (terrMat) terrMat.color.set([0xc4d08c, 0xb7c690, 0xc9b98a, 0xf2f4f6][s]); const w = scene.userData.water; if (w) { w.material.color.set(s === 3 ? 0xdfe9ef : 0x1f4650); w.material.roughness = s === 3 ? .35 : .05; w.material.opacity = s === 3 ? .98 : .92; } }
+let desert = false; export function setDesert(d) { desert = d; }
+export function setSeason(s) { season = s; drawTrees(); if (terrMat) terrMat.color.set(desert ? (s === 3 ? 0xe8dcc4 : 0xf4e2c0) : [0xc4d08c, 0xb7c690, 0xc9b98a, 0xf2f4f6][s]); const w = scene.userData.water; if (w) { w.material.color.set(s === 3 ? 0xdfe9ef : 0x1f4650); w.material.roughness = s === 3 ? .35 : .05; w.material.opacity = s === 3 ? .98 : .92; } }
 
 export function init(canvas, q) {
   quality = QUAL[q] ? q : "ultra";
@@ -66,7 +67,7 @@ export function buildTerrain(m) {
     const wet = h < -1 ? 1 : 0; col[i * 3] = 1 - wet * .35; col[i * 3 + 1] = 1 - wet * .3; col[i * 3 + 2] = 1 - wet * .25;
   }
   geo.computeVertexNormals(); geo.setAttribute("rock", new THREE.BufferAttribute(rock, 1)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const tile = 36, mat = pbr("leafy_grass", S / tile, S / tile, { vertexColors: true, color: 0xb7c690 }) || new THREE.MeshStandardMaterial({ color: 0x6f8f3a, vertexColors: true });
+  const tile = 36, mat = pbr(desert ? "dirt_floor" : "leafy_grass", S / tile, S / tile, { vertexColors: true, color: desert ? 0xf4e2c0 : 0xb7c690 }) || new THREE.MeshStandardMaterial({ color: 0x6f8f3a, vertexColors: true });
   const rk = PAK.tex.mossy_rock;
   if (rk) { const rm = rk.map.clone(), rn = rk.normal.clone(); rm.repeat.set(S / 50, S / 50); rn.repeat.copy(rm.repeat); rm.needsUpdate = rn.needsUpdate = true;
     mat.onBeforeCompile = sh => { sh.uniforms.rockMap = { value: rm };
@@ -263,7 +264,7 @@ export function render(st) {
   const w = scene.userData.water; if (w) w.userData.wn.offset.set(t * .01, t * .007);
   for (const f of fallers) if (f.on) { f.t += dt; const k = Math.min(1, f.t / 1.3); f.g.rotation.x = -(k * k) * 1.5; if (f.t > 2.2) { f.on = false; f.g.visible = false; } }
   for (const [, e] of bModels) { if (e.spin) e.spin.rotation.z += dt * 1.2; if (e.flag) e.flag.rotation.y = Math.sin(t * 2) * .25; }
-  updateAtmo({ t, dt, night, dusk, rain, camT: new THREE.Vector3(cam.x, 0, cam.z), sunPos: sun.position, zone: { style: season === 3 ? "fichte" : "kiefer", night: false, snow: season === 3 } });
+  updateAtmo({ t, dt, night, dusk, rain, camT: new THREE.Vector3(cam.x, 0, cam.z), sunPos: sun.position, zone: { style: season === 3 && !desert ? "fichte" : "kiefer", night: false, snow: season === 3 && !desert } });
   renderer.render(scene, camera);
 }
 export function info() { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles }; }
