@@ -24,10 +24,12 @@ function freshSave() {
     lbName: "", lbId: "", lbSecret: "", saved: Date.now(), speed: 1, helpSeen: false };
 }
 let S = freshSave();
-try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
-function save() { S.saved = Date.now(); S.cam = R.camState ? R.camState() : S.cam; S.trees = trees.map(t => [Math.round(t.x), Math.round(t.z), +t.g.toFixed(3), t.k, +t.sc.toFixed(2), +t.rot.toFixed(2)]); S.rocks = rocks.map(r => [r.tx, r.ty, r.n, r.v]);
+for (const k of [SAVE_KEY, SAVE_KEY + "_b"]) { try { const raw = localStorage.getItem(k); if (raw) { S = Object.assign(freshSave(), JSON.parse(raw)); break; } } catch (e) {} }
+let booted = false;
+function save() { if (!booted) return; S.saved = Date.now(); S.cam = R.camState ? R.camState() : S.cam; S.trees = trees.map(t => [Math.round(t.x), Math.round(t.z), +t.g.toFixed(3), t.k, +t.sc.toFixed(2), +t.rot.toFixed(2)]); S.rocks = rocks.map(r => [r.tx, r.ty, r.n, r.v]);
   S.buildings = B.map(b => ({ uid: b.uid, type: b.type, tx: b.tx, ty: b.ty, rot: b.rot, v: b.v, done: b.done, used: b.used, got: b.got, inp: b.inp, out: b.out, staffed: b.staffed }));
-  S.fields = fields.map(f => [f.tx, f.ty, +f.g.toFixed(3), f.farm]); S.roads = []; S.wear = []; for (let i = 0; i < N * N; i++) { if (roads[i]) S.roads.push(i); if (wear[i] > 20) S.wear.push([i, Math.round(wear[i])]); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+  S.fields = fields.map(f => [f.tx, f.ty, +f.g.toFixed(3), f.farm]); S.pop = Math.max(S.pop, 1); S.roads = []; S.wear = []; for (let i = 0; i < N * N; i++) { if (roads[i]) S.roads.push(i); if (wear[i] > 20) S.wear.push([i, Math.round(wear[i])]); } const js = JSON.stringify(S); try { localStorage.setItem(SAVE_KEY, js); localStorage.setItem(SAVE_KEY + "_b", js); lastSaved = Date.now(); const ic = document.getElementById("saveIc"); if (ic) { ic.classList.remove("on"); void ic.offsetWidth; ic.classList.add("on"); } } catch (e) { toast("⚠️ Speichern fehlgeschlagen – Handyspeicher voll?", 3); } }
+let lastSaved = 0; window.saveNow = () => { try { save(); } catch (e) {} };
 const stock = g => S.stock[g] || 0;
 const addStock = (g, n) => { S.stock[g] = Math.max(0, stock(g) + n); };
 
@@ -165,6 +167,7 @@ function updateBuilder(p, dt) {
   else p.work = false;
 }
 function finishBuilding(b, p) {
+  setTimeout(save, 50);
   b.done = true; b.builder = null; b.got = {}; R.syncBuilding({ ...b, prog: 1 }); freeSettler(p);
   const d = BDEF[b.type]; if (d.terr) calcTerritory(); snd("buy"); toast(d.ic + " " + d.n + " ist fertig!", 2);
 }
@@ -241,7 +244,7 @@ function checkMission() {
   if (!S.goalDone && S.pop >= MAPD.goal) { S.goalDone = true; const i = MAP_ORDER.indexOf(S.mapKind); if (i + 1 > camp.unlocked - 1 && i + 1 < MAP_ORDER.length) { camp.unlocked = i + 2; localStorage.setItem(CAMP_KEY, JSON.stringify(camp)); } const nx = MAPS[MAP_ORDER[i + 1]]; captain("Großartig! " + MAPD.n + " hat " + MAPD.goal + " Siedler – Kartenziel erreicht!" + (nx ? " Eine neue Karte ist frei: " + nx.ic + " " + nx.n + ". Du findest sie unter ☰ Mehr → Neue Karte. Du kannst aber auch hier weiterbauen." : " Du hast alle Karten geschafft!")); snd("quest"); }
   const m = MISSIONS[S.mission]; if (!m || !missionDone(m)) return;
   for (const g in m.r) addStock(g, m.r[g]); const rw = Object.entries(m.r).map(([g, n]) => n + " " + GOODS[g].ic).join(" · ");
-  S.mission++; snd("quest"); vib([30, 50, 30]); const nx = MISSIONS[S.mission];
+  S.mission++; setTimeout(save, 50); snd("quest"); vib([30, 50, 30]); const nx = MISSIONS[S.mission];
   captain("Sehr gut gemacht! Hier hast du " + rw + ". " + (nx ? "Nächster Auftrag: " + nx.t : "Du hast alle Aufträge geschafft – baue deine Stadt weiter aus!"));
   save();
 }
@@ -404,6 +407,7 @@ function showSettings() {
   sheet(head("⚙️ Einstellungen", 1) + [["🔊", "Geräusche", b("sound", S.sound)], ["🎵", "Musik", b("music", S.music)], ["🗣️", "Sprache (Förster Hansen)", b("voice", S.voice)], ["📳", "Vibration", b("vib", S.vib)],
     ["🖥️", "Grafik", `<button class="buy blue" data-act="gfx">${q[S.gfx]}</button>`], ["🧱", "Texturen (nach Neustart)", `<button class="buy blue" data-act="tex">${TEXN[S.tex] || "Ultra 2K"}</button>`],
     ["💎", "4K-Zusatzpaket (134 MB) – " + (has4k() ? "installiert" : "nicht geladen") + "<br><small>4K Boden: gestochen scharfer Boden. 4K alles: auch Gebäude – nur für sehr starke Handys.</small>", has4k() ? `<button class="buy red" data-act="del4k">Löschen</button>` : `<button class="buy" data-act="get4k">Laden</button>`],
+    ["💾", "Spielstand wird automatisch gespeichert<br><small>alle 10 Sekunden, nach jedem fertigen Gebäude und beim Schließen · zuletzt vor ${Math.max(0, Math.round((Date.now() - lastSaved) / 1000))} s</small>", `<button class="buy" data-act="savenow">Jetzt</button>`],
     ["ℹ️", "Version " + (AND && AND.version ? AND.version() : "Web"), AND && AND.checkUpdate ? `<button class="buy blue" data-act="upd">Update?</button>` : ""]].map(([i, t, x]) => `<div class="card"><div class="ic">${i}</div><div class="tx"><b>${t}</b></div>${x}</div>`).join(""), "settings");
 }
 const TEXN = { "1k": "Standard 1K", "2k": "Ultra 2K", "4kb": "4K Boden", "4ka": "4K alles" };
@@ -439,6 +443,7 @@ $("panel").addEventListener("click", e => {
   if (act === "get4k") return get4k();
   if (act === "del4k") { if (AND && AND.pakDelete) AND.pakDelete("pak4k"); if (S.tex.startsWith("4k")) S.tex = "2k"; save(); return showSettings(); }
   if (act === "upd") return AND.checkUpdate();
+  if (act === "savenow") { save(); toast("💾 Gespeichert", 1.2); return showSettings(); }
   if (act === "newgame") return showMaps();
   if (act === "map") { if (!confirm("Neue Karte „" + MAPS[k].n + "“ beginnen? Dein jetziger Spielstand geht verloren.")) return; const keep = { sound: S.sound, music: S.music, voice: S.voice, vib: S.vib, gfx: S.gfx, tex: S.tex, lbName: S.lbName, lbId: S.lbId, lbSecret: S.lbSecret, introSeen: true }; localStorage.setItem(SAVE_KEY, JSON.stringify({ ...keep, mapKind: k })); location.reload(); return; }
   if (act === "lbsave") { const n = ($("lbName").value || "").trim().slice(0, 16); if (n.length >= 2) { S.lbName = n; save(); showLb(); } return; }
@@ -507,7 +512,7 @@ async function boot() {
   R.init($("gl"), S.gfx); onResize(); R.setDesert(!!MAPD.desert); R.buildTerrain(map);
   loadBuildings(); calcTerritory(); initLife(R.getScene(), R.heightAt, (x, z) => tileType(Math.floor(x / T), Math.floor(z / T)) === GRASS); drawRoads(roads, wear); setupEnemy(); R.setTrees(trees); R.setRocks(rocks); R.setFields(fields); initSettlers();
   const hq = B.find(b => b.type === "hq"); if (S.cam) R.setCam(S.cam); else if (hq) { const [x, z] = bCenter(hq); R.setCam({ x, z: z + 40, d: 560, yaw: 0 }); }
-  const ls = $("loading"); if (ls) ls.remove();
+  const ls = $("loading"); if (ls) ls.remove(); booted = true;
   setOpts({ sound: S.sound, music: S.music }); if (IS_TEST) $("testTag").style.display = "block";
   if (S.mission === 0 && !S.introSeen) { S.introSeen = true; setTimeout(() => captain("Willkommen, Siedler! Ich bin Förster Hansen. Hier am Kontor beginnt deine Siedlung. " + MISSIONS[0].t + " Tippe unten auf 🏗️ Bauen."), 900); }
   requestAnimationFrame(loop);
@@ -530,6 +535,7 @@ function toolOf(p) { if (p.job === "soldier" || p.job === "foe") return "sword";
 function onResize() { R.resize(innerWidth, innerHeight); }
 addEventListener("resize", onResize);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+addEventListener("pagehide", () => save()); addEventListener("beforeunload", () => save());
 let roadT = 0, last = performance.now(), jobT = 0, slowT = 0, saveT = 0, fpsA = 0, fpsN = 0;
 const DAY = 600;
 function loop(now) {
@@ -544,7 +550,7 @@ function loop(now) {
   updatePeople(dtR); updateGrowth(dtR); updateWeather(dtR); updateCarts(dt);
   roadT += dtR; if (roadT > 4) { roadT = 0; drawRoads(roads, wear); }
   slowT += dtR; if (slowT > 1) { slowT = 0; checkMission(); if (sel) renderInfo(); }
-  saveT += dtR; if (saveT > 15) { saveT = 0; save(); }
+  saveT += dtR; if (saveT > 10) { saveT = 0; save(); }
   const ph = ((S.time + S.dayOffset) % DAY) / DAY;
   const nightLv = Math.max(0, Math.min(1, (Math.sin((ph - .25) * 6.283) * -1 - .25) * 1.6));
   // Siedler in Kameranähe darstellen (max. 90)

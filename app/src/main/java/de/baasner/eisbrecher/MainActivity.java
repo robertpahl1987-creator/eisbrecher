@@ -316,7 +316,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onPause() { web.evaluateJavascript("window.saveNow && window.saveNow()", null); web.onPause(); super.onPause(); }
+    @Override protected void onStop() { web.evaluateJavascript("window.saveNow && window.saveNow()", null); super.onStop(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
 
     @Override

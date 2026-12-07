@@ -102,6 +102,8 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
 <div style="display:flex;gap:8px;margin-top:8px"><button id="placeOk">🏗️ Bauen</button><button id="placeNo">✖ Abbrechen</button></div></div>
 <div id="info"></div>
 <div id="toast"></div>
+<div id="saveIc">💾</div>
+<style>#saveIc{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 120px);font-size:20px;opacity:0;pointer-events:none}#saveIc.on{animation:sv 1.4s}@keyframes sv{0%{opacity:0}20%{opacity:.9}100%{opacity:0}}</style>
 <div id="fps"></div>
 <div id="testTag">TEST-VERSION</div>
 <div id="captain"><div class="cap-face">🧔</div><div class="cap-txt" id="capTxt"></div><button id="capOk">OK</button></div>
