@@ -101,6 +101,9 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
 <div id="dayIcon">☀️</div>
 <div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button></div>
 <div id="banner"></div>
+<div id="placeBar"><div id="placeName"></div><small>Tippe oder ziehe auf eine freie Stelle am Holzplatz. Grün = passt.</small>
+<div style="display:flex;gap:8px;margin-top:8px"><button id="placeRot">↻ Drehen</button><button id="placeOk">✔ Fertig</button><button id="placeNo">✖ Abbrechen</button></div></div>
+<style>#placeBar{position:fixed;left:10px;right:10px;bottom:90px;z-index:40;display:none;flex-direction:column;background:rgba(20,30,14,.92);color:#fff;border-radius:16px;padding:12px 14px;font:600 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4)}#placeBar.on{display:flex}#placeBar button{flex:1;font:700 15px system-ui;padding:10px;border:0;border-radius:12px;background:#3e4a34;color:#fff}#placeBar #placeOk{background:linear-gradient(#66bb6a,#2e7d32)}</style>
 <div id="help" style="opacity:0"></div>
 <div id="toast"></div>
 <div id="fps"></div>

@@ -227,11 +227,21 @@ const BLD_FN = {
   papier: g => { mesh(new THREE.BoxGeometry(80, 30, 50), std(0xeceff1, .6), 0, 15, 0, g); mesh(new THREE.CylinderGeometry(5, 6, 70, 14), std(0x9e9e9e, .5, .4), 30, 35, 15, g); for (let i = 0; i < 4; i++) mesh(new THREE.CylinderGeometry(4, 4, 12, 16).rotateZ(Math.PI / 2), std(0xfafafa, .7), -30 + i * 11, 4, -30, g); },
   pellet: g => { for (let i = 0; i < 3; i++) { mesh(new THREE.CylinderGeometry(9, 9, 40, 18), std(0xb0bec5, .35, .7), -22 + i * 22, 20, 0, g); mesh(new THREE.ConeGeometry(9, 8, 18), std(0x90a4ae, .35, .7), -22 + i * 22, 44, 0, g); } mesh(new THREE.BoxGeometry(70, 12, 18), std(0xff7043, .6), 0, 6, -22, g); }
 };
-export function buildBuildings(bld) {
-  const key = JSON.stringify(bld); if (key === lastBld) return; lastBld = key;
+const ray = new THREE.Raycaster(), gPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+export function pickGround(cx, cy) { const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(gPlane, p) ? { x: p.x, y: p.z } : null; }
+let placeRing = null;
+export function moveBuilding(k, x, y, r, ok) {
+  const g = baseRoot.children.find(o => o.userData.bld === k && o.isGroup); if (g) { g.position.set(x, 0, y); g.rotation.y = r; }
+  const l = baseRoot.children.find(o => o.userData.bld === k && o.isSprite); if (l) l.position.set(x, 60, y);
+  if (!placeRing) { placeRing = new THREE.Mesh(new THREE.RingGeometry(66, 76, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x66bb6a, transparent: true, opacity: .8, depthWrite: false })); placeRing.renderOrder = 50; placeRing.material.depthTest = false; scene.add(placeRing); }
+  placeRing.visible = true; placeRing.position.set(x, .8, y); placeRing.material.color.set(ok ? 0x66bb6a : 0xff5252);
+}
+export function buildBuildings(bld, pos = {}, force) {
+  if (placeRing) placeRing.visible = false;
+  const key = JSON.stringify([bld, pos]); if (key === lastBld && !force) return; lastBld = key;
   labels.forEach(l => baseRoot.remove(l)); labels = [];
   baseRoot.children.filter(o => o.userData.bld).forEach(o => baseRoot.remove(o));
-  for (const k in BUILD) if (bld[k]) { const b = BUILD[k], g = new THREE.Group(); g.position.set(b.x, 0, b.y); g.userData.bld = k; baseRoot.add(g); (PAK.ok && BLD_REAL[k] ? BLD_REAL[k] : BLD_FN[k])(g); const l = labelSprite(b.name.toUpperCase(), "#fff8e1", 10); l.position.set(b.x, 60, b.y); l.userData.bld = k; baseRoot.add(l); }
+  for (const k in BUILD) if (bld[k]) { const b = Object.assign({}, BUILD[k], pos[k] || {}), g = new THREE.Group(); g.position.set(b.x, 0, b.y); g.rotation.y = b.r || 0; g.userData.bld = k; baseRoot.add(g); (PAK.ok && BLD_REAL[k] ? BLD_REAL[k] : BLD_FN[k])(g); const l = labelSprite(b.name.toUpperCase(), "#fff8e1", 10); l.position.set(b.x, 60, b.y); l.userData.bld = k; baseRoot.add(l); }
   buildVillage(scene, Math.min(8, 2 + Object.values(bld).filter(Boolean).length));
   // Straße für die Lkws
   if (bld.rampe) { const [dm, dn] = tc(dirtTex(), 8, 1); const r = mesh(new THREE.PlaneGeometry(600, 34).rotateX(-Math.PI / 2), (gm2 && gm2.road) || new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, color: 0x9e9e9e, roughness: .95 }), 1380, .4, 1760, baseRoot, false); r.userData.bld = "road"; }

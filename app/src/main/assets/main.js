@@ -18,7 +18,7 @@ function freshSave() {
   return { money: 0, stars: 0, zone: 0, unlocked: ZONES.map((z, i) => i === 0), lv: { kraft: 0, ruck: 0, schuhe: 0, keil: 0, saege: 0, wert: 0, arbeiter: 0 },
     tool: 0, tools: [0], veh: "fuss", vehs: ["fuss"], bld: {}, cargo: [], pile: [], outfit: "klassik", outfits: ["klassik"], total: 0, felled: 0, delivered: 0, fires: 0, beetles: 0, bears: 0, trucks: 0, planted: 0,
     saved: Date.now(), sound: true, music: true, voice: true, vib: true, gfx: "ultra", tex: (navigator.deviceMemory || 4) >= 6 ? "2k" : "1k", zoom: 1, cam: "standard", eco: false, autoGfx: false, helpSeen: false,
-    daily: null, mission: 0, tut: 0, lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
+    daily: null, pos: {}, pass: null, boostUntil: 0, mission: 0, tut: 0, lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
 }
 let S = freshSave();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
@@ -29,7 +29,8 @@ const up = k => UPS[k].eff(S.lv[k]);
 const upCost = k => Math.floor(UPS[k].base * Math.pow(UPS[k].g, S.lv[k]));
 const veh = () => VEHICLES.find(v => v.id === S.veh) || VEHICLES[0];
 const chainMult = () => (S.bld.schreiner ? 2.5 : S.bld.hobel ? 1.5 : 1) * (S.bld.papier ? 1.3 : 1) * (S.bld.pellet ? 1.25 : 1);
-const valMult = () => up("wert") * chainMult();
+const valMult = () => up("wert") * chainMult() * (Date.now() < (S.boostUntil || 0) ? 2 : 1);
+const bpos = k => S.pos && S.pos[k] ? S.pos[k] : BUILD[k];
 const dps = () => up("kraft") * TOOLS[S.tool].mult * veh().chop;
 const cap = () => Math.floor(up("ruck") * veh().cap);
 const outfit = () => OUTFITS.find(o => o.id === S.outfit) || OUTFITS[0];
@@ -106,7 +107,7 @@ function checkDaily() {
   while (q.length < 3) { const p = pool.splice(Math.floor(R() * pool.length), 1)[0]; q.push({ k: p.k, n: p.n(S.zone), p: 0, done: false, claimed: false, stars: 2 + Math.floor(R() * 2), money: niceNum(ITEMS[wood()].val * valMult() * 40) }); }
   S.daily = { day: key, q, bonus: false };
 }
-function quest(k, n) { if (!S.daily) return; for (const q of S.daily.q) if (q.k === k && !q.done) { q.p = Math.min(q.n, q.p + n); if (q.p >= q.n) { q.done = true; toast("📜 Auftrag erfüllt!<br>" + QPOOL.find(o => o.k === q.k).txt(q.n), 2.5); snd("quest"); } } }
+function quest(k, n) { passXP({ fell: 2, deliver: 1, plant: 1, animal: 12 }[k] ? { fell: 2, deliver: 1, plant: 1, animal: 12 }[k] * n : 0); if (!S.daily) return; for (const q of S.daily.q) if (q.k === k && !q.done) { q.p = Math.min(q.n, q.p + n); if (q.p >= q.n) { q.done = true; toast("📜 Auftrag erfüllt!<br>" + QPOOL.find(o => o.k === q.k).txt(q.n), 2.5); snd("quest"); } } }
 
 // ================== Missionen (Förster Hansen) & Tutorial ==================
 const lvSum = () => Object.values(S.lv).reduce((a, b) => a + b, 0);
@@ -211,7 +212,7 @@ function stepTruck(dt) {
   else if (f.st === "kommt") { f.x -= 140 * dt; if (f.x <= 1085) { f.x = 1085; f.st = "laden"; f.t = 120; } }
   else if (f.st === "laden") { f.t -= dt; f.lt = (f.lt || 0) - dt;
     if (f.lt <= 0 && S.pile.length && f.loaded < f.need) { f.lt = 1 / (up("saege") * 1.2 + 2); const tp = S.pile.pop(); f.loaded++; f.val += ITEMS[tp].val * valMult(); }
-    if (f.loaded >= f.need) { const pay = Math.floor(f.val * 1.6); S.money += pay; S.total += pay; S.stars += 3; S.trucks++; toast("🚚 Lkw voll beladen!<br>+" + fmt(pay) + " 💰 (x1,6) · +3 ⭐", 4); snd("quest"); f.st = "faehrt"; }
+    if (f.loaded >= f.need) { const pay = Math.floor(f.val * 1.6); S.money += pay; S.total += pay; S.stars += 3; S.trucks++; passXP(20); toast("🚚 Lkw voll beladen!<br>+" + fmt(pay) + " 💰 (x1,6) · +3 ⭐", 4); snd("quest"); f.st = "faehrt"; }
     else if (f.t <= 0) { const pay = Math.floor(f.val); S.money += pay; S.total += pay; toast("🚚 Der Lkw fährt los – " + f.loaded + "/" + f.need + "<br>+" + fmt(pay) + " 💰", 3); f.st = "faehrt"; } }
   else if (f.st === "faehrt") { f.x += 140 * dt; if (f.x > 1650) { f.st = "weg"; f.t = rnd(80, 150); } }
 }
@@ -297,8 +298,8 @@ function step(dt) {
 }
 let obsCache = null, obsKey = "";
 function obstacles() {
-  const k = JSON.stringify(S.bld); if (k === obsKey) return obsCache; obsKey = k;
-  obsCache = [[MILL.x, MILL.y, 60, 35]]; for (const id in BUILD) if (S.bld[id]) { const b = BUILD[id]; obsCache.push([b.x, b.y, 40, 25]); }
+  const k = JSON.stringify([S.bld, S.pos]); if (k === obsKey) return obsCache; obsKey = k;
+  obsCache = [[MILL.x, MILL.y, 60, 35]]; for (const id in BUILD) if (S.bld[id]) { const b = bpos(id); obsCache.push([b.x, b.y, 40, 25]); }
   return obsCache;
 }
 
@@ -337,6 +338,73 @@ function drawOverlay() {
   if (joy.on) { g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 3; g.beginPath(); g.arc(joy.ox, joy.oy, 55, 0, 6.28); g.stroke(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(d, 55); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(joy.ox + (d ? dx / d * m : 0), joy.oy + (d ? dy / d * m : 0), 24, 0, 6.28); g.fill(); }
 }
 
+// ================== Saison-Pass ==================
+// 30 Stufen pro Saison (28 Tage). Erfahrung gibt es fürs Fällen, Abliefern, Aufträge, Lkws und Tiere.
+const PASS_LV = 30, PASS_XP = 120, PASS_GOLD = 40, SEASON_MS = 28 * 864e5, SEASON0 = Date.UTC(2026, 11, 1);
+const SEASON_NAMES = ["Winterholz", "Frühlingssaft", "Sommerharz", "Herbstlaub"];
+const seasonId = () => Math.floor((Date.now() - SEASON0) / SEASON_MS) + 1;
+function passS() { const id = seasonId(); if (!S.pass || S.pass.sid !== id) S.pass = { sid: id, xp: 0, gold: false, free: [], goldC: [] }; return S.pass; }
+const passLv = () => Math.min(PASS_LV, Math.floor(passS().xp / PASS_XP));
+function passXP(n) { if (!n) return; const before = passLv(); passS().xp += n; const now = passLv(); if (now > before) { toast("🎟️ Saison-Pass Stufe " + now + "!<br>Belohnung abholen unter ☰ Mehr", 2.5); snd("star"); } }
+function passReward(L, gold) {
+  const base = Math.max(500, ITEMS[wood()].val * valMult() * 25);
+  if (gold) return L === PASS_LV ? { s: 50, txt: "50 ⭐ + Titel" } : L % 5 === 0 ? { boost: 30, txt: "2× Holzwert · 30 Min" } : L % 2 ? { m: niceNum(base * (2 + L / 4)), txt: "" } : { s: 4, txt: "4 ⭐" };
+  return L % 10 === 0 ? { boost: 15, txt: "2× Holzwert · 15 Min" } : L % 3 === 0 ? { s: 2 + Math.floor(L / 10), txt: (2 + Math.floor(L / 10)) + " ⭐" } : { m: niceNum(base * (1 + L / 6)), txt: "" };
+}
+function passClaimable() { const p = passS(), lv = passLv(); for (let L = 1; L <= lv; L++) if (!p.free.includes(L) || (p.gold && !p.goldC.includes(L))) return true; return false; }
+function passClaim(L, t) {
+  const p = passS(), gold = t === "g", list = gold ? p.goldC : p.free; if (L > passLv() || list.includes(L) || (gold && !p.gold)) return showPass();
+  const r = passReward(L, gold); list.push(L);
+  if (r.m) { S.money += r.m; S.total += r.m; } if (r.s) S.stars += r.s; if (r.boost) S.boostUntil = Math.max(Date.now(), S.boostUntil || 0) + r.boost * 60000;
+  if (gold && L === PASS_LV) S.champion = (S.champion || 0) + 1;
+  snd("coin"); vib(30); save(); showPass();
+}
+function showPass() {
+  const p = passS(), lv = passLv(), name = SEASON_NAMES[(seasonId() - 1) % 4], left = Math.ceil((SEASON0 + seasonId() * SEASON_MS - Date.now()) / 864e5), xpIn = p.xp - lv * PASS_XP;
+  const boost = Date.now() < (S.boostUntil || 0) ? `<div class="card"><div class="ic">⚡</div><div class="tx"><b>2× Holzwert aktiv</b><br><small>noch ${Math.ceil((S.boostUntil - Date.now()) / 60000)} Min</small></div></div>` : "";
+  let h = head("🎟️ Saison-Pass", 1) + `<div class="card" style="display:block"><b>Saison ${seasonId()}: ${name}</b> · noch ${left} Tage<br><small>Stufe <b>${lv}</b> / ${PASS_LV}${lv < PASS_LV ? " · " + xpIn + " / " + PASS_XP + " EP" : " · Maximum!"}</small>
+    <div style="height:10px;border-radius:6px;background:#2e3b22;margin-top:6px;overflow:hidden"><div style="height:100%;width:${lv >= PASS_LV ? 100 : xpIn / PASS_XP * 100}%;background:linear-gradient(90deg,#66bb6a,#ffd54f)"></div></div>
+    <small>EP gibt es fürs Fällen (2), Abliefern (1), Aufträge (30), volle Lkws (20) und Bären (12).</small></div>` + boost +
+    (p.gold ? `<div class="card"><div class="ic">👑</div><div class="tx"><b>Gold-Pass aktiv</b><br><small>Du bekommst auf jeder Stufe eine zweite Belohnung.</small></div></div>` : card("👑", "Gold-Pass", "Doppelte Belohnungen auf allen 30 Stufen, Boosts und 50 ⭐ am Ende.", `<button class="buy" data-act="pgold" ${S.stars < PASS_GOLD ? "disabled" : ""}>${PASS_GOLD} ⭐</button>`));
+  for (let L = 1; L <= PASS_LV; L++) {
+    const cell = (gold) => { const r = passReward(L, gold), got = (gold ? p.goldC : p.free).includes(L), can = L <= lv && !got && (!gold || p.gold), txt = r.m ? fmt(r.m) + " 💰" : r.txt;
+      return `<button class="buy ${gold ? "" : "blue"}" style="flex:1;min-width:0;font-size:12px" data-act="pclaim" data-k="${L}" data-t="${gold ? "g" : "f"}" ${can ? "" : "disabled"}>${got ? "✅ " : gold && !p.gold ? "🔒 " : ""}${txt}</button>`; };
+    h += `<div class="card" style="gap:6px;${L <= lv ? "" : "opacity:.6"}"><div class="ic" style="font-size:15px;font-weight:800">${L}</div>${cell(false)}${cell(true)}</div>`;
+  }
+  sheet(h, "pass");
+}
+
+// ================== Gebäude frei platzieren ==================
+let place = null;
+const PLACE_BOX = { x0: 60, x1: WW - 60, y0: FOREST_Y + 70, y1: WH - 30 };
+function placeOk(k, x, y) {
+  if (x < PLACE_BOX.x0 || x > PLACE_BOX.x1 || y < PLACE_BOX.y0 || y > PLACE_BOX.y1) return false;
+  if (Math.abs(x - MILL.x) < 110 && Math.abs(y - MILL.y) < 70) return false;
+  if (Math.hypot(x - DROP.x, y - DROP.y) < DROP.r + 60) return false;
+  for (const p of [PILE, STACK, CASH]) if (Math.hypot(x - p.x, y - p.y) < 60) return false;
+  if (Math.abs(x - 600) < 75 && y < MILL.y) return false;           // Weg zum Sägewerk frei lassen
+  if (x > 1000 && Math.abs(y - 1760) < 50) return false;             // Lkw-Straße frei lassen
+  for (const o in BUILD) if (o !== k && S.bld[o]) { const b = bpos(o); if (Math.abs(x - b.x) < 95 && Math.abs(y - b.y) < 70) return false; }
+  return true;
+}
+function startPlace(k) {
+  const b = bpos(k); place = { k, x: b.x, y: b.y, r: b.r || 0, drag: false };
+  $("placeBar").classList.add("on"); $("placeName").textContent = BUILD[k].ic + " " + BUILD[k].name;
+  pl.x = Math.min(WW - 20, Math.max(20, b.x)); pl.y = Math.min(WH - 10, b.y + 80); updatePlace();
+}
+function updatePlace() { if (!place) return; place.ok = placeOk(place.k, place.x, place.y); R3.moveBuilding(place.k, place.x, place.y, place.r, place.ok); }
+function endPlace(ok) {
+  if (!place) return; const k = place.k;
+  if (ok && place.ok) { S.pos[k] = { x: Math.round(place.x), y: Math.round(place.y), r: place.r }; toast("🏗️ " + BUILD[k].name + " umgesetzt!", 2); snd("buy"); save(); }
+  else if (ok) { toast("⛔ Hier ist kein Platz – wähle eine grüne Stelle.", 2); return; }
+  place = null; $("placeBar").classList.remove("on"); R3.buildBuildings(S.bld, S.pos, true);
+}
+$("placeRot").onclick = () => { if (place) { place.r = (place.r + Math.PI / 2) % (Math.PI * 2); updatePlace(); } };
+$("placeOk").onclick = () => endPlace(true); $("placeNo").onclick = () => endPlace(false);
+window.addEventListener("pointerdown", e => { if (!place || e.target.closest("#placeBar") || e.target.closest("#hud")) return; place.drag = true; e.stopPropagation(); e.preventDefault(); const g = R3.pickGround(e.clientX, e.clientY); if (g) { place.x = g.x; place.y = g.y; updatePlace(); } }, true);
+window.addEventListener("pointermove", e => { if (!place || !place.drag) return; e.stopPropagation(); const g = R3.pickGround(e.clientX, e.clientY); if (g) { place.x = g.x; place.y = g.y; updatePlace(); } }, true);
+window.addEventListener("pointerup", () => { if (place) place.drag = false; }, true);
+
 // ================== Rangliste ==================
 async function sb(fn, body) { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
 function ensureId() { if (!S.lbId) S.lbId = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ Math.random() * 16 >> c / 4).toString(16))); if (!S.lbSecret) { let s = ""; for (let i = 0; i < 40; i++) s += "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]; S.lbSecret = s; } }
@@ -374,7 +442,7 @@ function showVehicles() {
 function showBuildings() {
   let h = head("🏭 Gebäude") + `<div class="card"><div class="ic">📈</div><div class="tx"><small>Sägewerk: <b>${up("saege").toFixed(1).replace(".", ",")} Stämme/s</b> · Geld-Faktor <b>x${valMult().toFixed(2).replace(".", ",")}</b> · Stapel: ${S.pile.length}</small></div></div>`;
   for (const k in BUILD) { const b = BUILD[k], own = S.bld[k], lock = b.need && !S.bld[b.need];
-    h += card(b.ic, b.name, b.desc + (lock ? " · braucht: " + BUILD[b.need].name : ""), `<button class="buy" data-act="bld" data-k="${k}" ${own || lock || S.money < b.cost ? "disabled" : ""}>${own ? "✅ Gebaut" : lock ? "🔒" : "💰 " + fmt(b.cost)}</button>`); }
+    h += card(b.ic, b.name, b.desc + (lock ? " · braucht: " + BUILD[b.need].name : ""), own && k !== "rampe" ? `<button class="buy blue" data-act="move" data-k="${k}">↔ Verschieben</button>` : `<button class="buy" data-act="bld" data-k="${k}" ${own || lock || S.money < b.cost ? "disabled" : ""}>${own ? "✅ Gebaut" : lock ? "🔒" : "💰 " + fmt(b.cost)}</button>`); }
   if (S.bld.rampe) h += card("🚚", "Holz-Lkw", truck.st === "laden" ? "Wird beladen: " + truck.loaded + "/" + truck.need + " · noch " + Math.ceil(truck.t) + " s" : truck.st === "weg" ? "Nächster Lkw in ca. " + Math.ceil(truck.t) + " s" : "unterwegs");
   sheet(h, "bld");
 }
@@ -387,7 +455,7 @@ function showZones() {
 }
 function showMore() {
   sheet(head("☰ Mehr") + `<div class="mgrid"><button data-act="zones"><span>🌲</span>Wälder</button><button data-act="quests"><span>📜</span>Aufträge</button>
-    <button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button></div>`, "more");
+    <button data-act="pass"><span>🎟️</span>Saison-Pass</button><button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button></div>`, "more");
 }
 function showQuests() {
   checkDaily(); const d = S.daily;
@@ -455,6 +523,8 @@ $("panel").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; initAudio();
   const act = b.dataset.act, k = b.dataset.k;
   if (act === "close") return closeSheet(); if (act === "more") return showMore();
+  if (act === "pass") return showPass(); if (act === "pclaim") return passClaim(+k, b.dataset.t); if (act === "pgold") { if (!passS().gold && S.stars >= PASS_GOLD) { S.stars -= PASS_GOLD; passS().gold = true; snd("star"); toast("👑 Gold-Pass freigeschaltet!", 2.5); save(); } return showPass(); }
+  if (act === "move") { closeSheet(); return startPlace(k); }
   if (act === "zones") return showZones(); if (act === "quests") return showQuests(); if (act === "lb") return showLb(); if (act === "settings") return showSettings();
   if (act === "up") { const c = upCost(k); if (S.money >= c && S.lv[k] < UPS[k].max) { S.money -= c; S.lv[k]++; snd("buy"); vib(20); if (k === "arbeiter") addWorker(); save(); } return showUpgrades(); }
   if (act === "tool") { const i = +k; if (S.tools.includes(i)) S.tool = i; else if (S.money >= TOOLS[i].cost) { S.money -= TOOLS[i].cost; S.tools.push(i); S.tool = i; snd("buy"); vib([30, 40, 60]); toast(TOOLS[i].ic + " " + TOOLS[i].name + " gekauft!", 2); } save(); return showTools(); }
@@ -462,7 +532,7 @@ $("panel").addEventListener("click", e => {
   if (act === "veh") { const v = VEHICLES.find(x => x.id === k); if (S.vehs.includes(k)) S.veh = k; else if (S.money >= v.cost && S.bld.garage) { S.money -= v.cost; S.vehs.push(k); S.veh = k; snd("buy"); vib([30, 40, 80]); toast(v.ic + " " + v.name + " gekauft!", 2.5); } while (S.cargo.length > cap()) items.push({ x: pl.x + rnd(-10, 10), y: pl.y + rnd(-10, 10), type: S.cargo.pop(), rot: rnd(0, 6), t: 0 }); save(); hudCache = ""; return showVehicles(); }
   if (act === "bld") { const d = BUILD[k]; if (!S.bld[k] && S.money >= d.cost && (!d.need || S.bld[d.need])) { S.money -= d.cost; S.bld[k] = true; snd("buy"); vib(40); toast(d.ic + " " + d.name + " gebaut!", 2); save(); } return showBuildings(); }
   if (act === "zone") { const i = +k, z = ZONES[i]; if (S.unlocked[i]) { travel(i); closeSheet(); } else if (S.money >= z.cost && S.unlocked[i - 1]) { S.money -= z.cost; S.unlocked[i] = true; snd("buy"); travel(i); closeSheet(); toast("🌲 Neuer Wald freigeschaltet:<br>" + z.name, 3); } else showZones(); return; }
-  if (act === "claim") { const q = S.daily.q[+k]; if (q.done && !q.claimed) { q.claimed = true; S.stars += q.stars; S.money += q.money; snd("quest"); save(); } return showQuests(); }
+  if (act === "claim") { const q = S.daily.q[+k]; if (q.done && !q.claimed) { q.claimed = true; passXP(30); S.stars += q.stars; S.money += q.money; snd("quest"); save(); } return showQuests(); }
   if (act === "bonus") { if (S.daily.q.every(q => q.claimed) && !S.daily.bonus) { S.daily.bonus = true; S.stars += 5; snd("star"); save(); } return showQuests(); }
   if (act === "lbsave") { const n = ($("lbName").value || "").trim(); if (n.length < 2) { toast("Name zu kurz", 1.5); return; } S.lbName = n.slice(0, 16); ensureId(); save(); return showLb(); }
   if (act === "music") { S.music = !S.music; setOpts({ music: S.music }); save(); return showSettings(); }
@@ -504,7 +574,7 @@ function hud(night) {
   $("btnTool").classList.toggle("dot", TOOLS.some((t, i) => !S.tools.includes(i) && S.money >= t.cost));
   $("btnVeh").classList.toggle("dot", S.bld.garage && VEHICLES.some(v => !S.vehs.includes(v.id) && S.money >= v.cost));
   $("btnBld").classList.toggle("dot", Object.keys(BUILD).some(k => !S.bld[k] && S.money >= BUILD[k].cost && (!BUILD[k].need || S.bld[BUILD[k].need])));
-  const nz = S.unlocked.indexOf(false); $("btnMenu").classList.toggle("dot", (nz > 0 && S.money >= ZONES[nz].cost) || (!!S.daily && S.daily.q.some(q => q.done && !q.claimed)));
+  const nz = S.unlocked.indexOf(false); $("btnMenu").classList.toggle("dot", (nz > 0 && S.money >= ZONES[nz].cost) || (!!S.daily && S.daily.q.some(q => q.done && !q.claimed)) || passClaimable());
 }
 
 // ================== Eingabe ==================
@@ -555,7 +625,7 @@ async function ensurePak(lb, lt) {
   if (ok) await R3.loadPak(f => { lb.style.width = Math.round(f * 100) + "%"; lt.textContent = "Grafik wird aufgebaut … " + Math.round(f * 100) + " %"; }, { ultra: S.tex !== "1k" });
   const ls = $("loading"); if (ls) ls.remove(); }
 R3.init($("gl"), S.gfx); resize(); R3.setZoom(S.zoom || 1); R3.setCamMode(S.cam || "standard");
-R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld);
+R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld, S.pos);
 buildZone(); checkDaily(); offline();
 setOpts({ sound: S.sound, music: S.music, voice: S.voice });
 let last = performance.now(), fpsAcc = 0, fpsN = 0, autoT = 0, fpsList = [];
@@ -567,7 +637,7 @@ function loop(now) {
   if (!S.autoGfx && autoT >= 16 && fpsList.length > 20) { S.autoGfx = true; const avg = fpsList.reduce((a, b) => a + b, 0) / fpsList.length; if (avg < 28 && S.gfx !== "mittel") { S.gfx = "mittel"; S.tex = "1k"; R3.setQuality("mittel"); toast("🖥️ Grafik automatisch auf „Mittel“ gestellt.", 3); } else if (avg < 40 && S.gfx === "ultra") { S.gfx = "hoch"; R3.setQuality("hoch"); toast("🖥️ Grafik automatisch auf „Hoch“ gestellt.", 3); } save(); }
   step(dt);
   const night = nightLevel();
-  R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld);
+  R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld, S.pos);
   R3.render({ t: time, dt, pl, trees, items, flyers, pile: S.pile, stack, money: S.money, night, workers, animals, burning, cargo: S.cargo, cap: cap(), chop: chopT, rain: rain > 0 || storm > 0, wind: storm > 0 ? 1 : rain > 0 ? .4 : 0, truckSt: truck });
   drawOverlay(); hud(night);
   updateAmbient(dt, veh().id === "fuss" || veh().id === "karre" ? -1 : clamp(pl.sp / 200, 0, 1), sprintT > 0, rain > 0 ? 0 : 1 - night, time);
@@ -575,4 +645,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.G = { R3, get S() { return S; }, testAction, travel, pl, trees: () => trees, items: () => items, showUpgrades, showTools, showVehicles, showBuildings, showZones, showQuests, showSettings, openMission, truck };
+window.G = { R3, get place() { return place; }, get S() { return S; }, testAction, travel, pl, trees: () => trees, items: () => items, showUpgrades, showTools, showVehicles, showBuildings, showZones, showQuests, showSettings, openMission, truck };
