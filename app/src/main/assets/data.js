@@ -60,7 +60,10 @@ export const BUILD = {
   lager:     { ic: "🏬", name: "Großlager",     desc: "Drohnen verdienen bis zu 24 h offline (statt 8 h)",  cost: 50000 },
   leuchtturm:{ ic: "🗼", name: "Leuchtturm",    desc: "Turbo lädt doppelt so schnell, Licht in der Nacht",  cost: 150000 },
   handel:    { ic: "🏦", name: "Handelshaus",   desc: "+25 % Geld für alle Funde",                          cost: 1000000 },
-  fabrik3:   { ic: "🏭", name: "Dritte Fabrik", desc: "Dreifache Verarbeitung",                             cost: 2000000, need: "fabrik2" }
+  fabrik3:   { ic: "🏭", name: "Dritte Fabrik", desc: "Dreifache Verarbeitung",                             cost: 2000000, need: "fabrik2" },
+  exportkai: { ic: "🚢", name: "Export-Kai",    desc: "Frachtschiffe legen an – volle Ladung = Bonus",       cost: 12000 },
+  forscher:  { ic: "🔭", name: "Polarforscher-Basis", desc: "Forscher bestellen Funde gegen Belohnung",      cost: 30000 },
+  labor:     { ic: "🧪", name: "Forschungslabor", desc: "Erforsche dauerhafte Verbesserungen",             cost: 75000 }
 };
 export const CREW = {
   kapitaen: { ic: "🧑‍✈️", name: "Kapitän Jansen",  desc: "Autopilot: bricht Eis und bringt alles zur Station", cost: 15000 },
@@ -74,7 +77,9 @@ export const SKINS = [
   { id: "schwarz", name: "Polarnacht",      cost: 12, hull: "#263238", hull2: "#000a12", deck: "#546e7a", cab: "#cfd8dc", stripe: "#ffca28" },
   { id: "nord",    name: "Nordlicht",       cost: 25, hull: "#00897b", hull2: "#004d40", deck: "#b2dfdb", cab: "#e0f2f1", stripe: "#e040fb" },
   { id: "gold",    name: "Goldener König",  cost: 50, hull: "#ffb300", hull2: "#a86b00", deck: "#fff3c4", cab: "#fffde7", stripe: "#6d4c41" },
-  { id: "wiking",  name: "Wikinger-Drache", cost: -1, hull: "#6d4c41", hull2: "#3e2723", deck: "#a1887f", cab: "#d7ccc8", stripe: "#ffd54f" }
+  { id: "wiking",  name: "Wikinger-Drache", cost: -1, hull: "#6d4c41", hull2: "#3e2723", deck: "#a1887f", cab: "#d7ccc8", stripe: "#ffd54f", how: "Belohnung für das Wikingerschiff" },
+  { id: "santa",   name: "Weihnachtsmann",  cost: -1, hull: "#d50000", hull2: "#7f0000", deck: "#ffffff", cab: "#fff8e1", stripe: "#ffd700", how: "Weihnachts-Event: 25 Geschenke finden" },
+  { id: "diamant", name: "Diamant",         cost: -1, hull: "#80deea", hull2: "#006064", deck: "#e0f7fa", cab: "#ffffff", stripe: "#e040fb", how: "Sammlung zu 100 % komplett" }
 ];
 
 // Welt
@@ -102,5 +107,6 @@ export const ACC = {
   sonar:   { ic: "📡", name: "Sonar",              desc: "Gerettete Tiere bringen 2 ⭐ statt 1",                     cost: 250000 },
   heli:    { ic: "🚁", name: "Hubschrauber",       desc: "Fliegt los und sammelt Funde für dich ein",              cost: 800000, minShip: 1 },
   kette:   { ic: "🎄", name: "Lichterkette",       desc: "Bunte Lichter rund ums Schiff (Deko)",                   stars: 10 },
-  flagge:  { ic: "🚩", name: "Königsflagge",       desc: "Goldene Flagge am Mast (Deko)",                          stars: 5 }
+  flagge:  { ic: "🚩", name: "Königsflagge",       desc: "Goldene Flagge am Mast (Deko)",                          stars: 5 },
+  uboot:   { ic: "🟡", name: "Taucher-U-Boot",     desc: "Holt versunkene Schatzkisten vom Meeresgrund",          cost: 400000 }
 };

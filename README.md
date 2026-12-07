@@ -29,9 +29,15 @@ Personal (Kapitän mit Autopilot, Ingenieurin, Händler), Sammelalbum, Online-Ra
 Schneesturm-Events, Pinguine und Robben retten (⭐ für Schiffs-Skins), Drohnen verdienen auch offline.
 Zonen 6 und 7: Vulkaninsel und Versunkene Stadt.
 
+Welt: Eisbären-Diebe, Kraken-Boss (Mammut-Graben), Treibeis und Strömung, Wale und Robbenkolonien, Wetter (klar, spiegelglatt, windig),
+Gischt am Bug, Eis zerbricht in echte Stücke, Weihnachts-Event im Dezember (Geschenke im Eis, Weihnachtsbaum, Weihnachtsmann-Skin).
+Wirtschaft: Frachtschiff-Export (Export-Kai), Schlepper-Flotte, Forschungslabor, Polarforscher-Bestellungen, Taucher-U-Boot für versunkene Kisten,
+Expedition (Prestige), Glücksrad, Erfolge, Schiffs-Sammlung, Wochen-Wettbewerb (Supabase-Tabelle `eb_woche`).
+
 ## Technik
 
-- Spiel: `app/src/main/assets/` – echtes 3D mit Three.js (`render3d.js`), Logik in `main.js`, Daten in `data.js`, Ton in `audio.js`
+- Spiel: `app/src/main/assets/` – echtes 3D mit Three.js (`render3d.js`), Logik in `main.js`, Daten in `data.js`, Ton in `audio.js`,
+  Erweiterungen in `extras.js` (Logik/Menüs) und `extras3d.js` (3D)
   - Im Browser testen: Ordner per Webserver ausliefern und `index.html?test=1` öffnen (Test-Menü)
 - Rangliste: Supabase (Tabelle `eb_rangliste`, Funktionen `eb_submit` / `eb_top`)
 - Android-Hülle: WebView, zwei Produkt-Varianten `probe` und `spiel`

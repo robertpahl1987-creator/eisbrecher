@@ -3,6 +3,8 @@ import { fmt, ITEMS, ZONES, ALBUM, albumGoal, UPS, BUILD, CREW, SKINS, SHIPS, AC
 import { itemCanvas } from "./draw2d.js";
 import * as R3 from "./render3d.js";
 import { initAudio, snd, setOpts, updateAmbient } from "./audio.js";
+import * as EX from "./extras.js";
+import * as X3 from "./extras3d.js";
 
 const AND = (typeof Android !== "undefined") ? Android : null;
 const IS_TEST = (AND && AND.isTest && String(AND.isTest()) === "true") || /[?&]test=1/.test(location.search);
@@ -27,7 +29,7 @@ function save() { S.saved = Date.now(); try { localStorage.setItem(SAVE_KEY, JSO
 
 const up = k => UPS[k].eff(S.lv[k]);
 const upCost = k => Math.floor(UPS[k].base * Math.pow(UPS[k].g, S.lv[k]) * (S.crew.ingenieur ? .8 : 1));
-const valMult = () => up("wert") * (S.bld.handel ? 1.25 : 1) * (S.crew.haendler ? 1.2 : 1) * (1 + .1 * S.albumDone.length);
+const valMult = () => up("wert") * (S.bld.handel ? 1.25 : 1) * (S.crew.haendler ? 1.2 : 1) * (1 + .1 * S.albumDone.length) * EX.mult("money");
 const procRate = () => up("fabrik") * (S.bld.fabrik3 ? 3 : S.bld.fabrik2 ? 2 : 1);
 const dockR = () => S.bld.kran ? 145 : 105;
 const turboMax = () => S.bld.leuchtturm ? 10 : 20;
@@ -35,9 +37,9 @@ const skin = () => SKINS.find(s => s.id === S.skin) || SKINS[0];
 // Schiffsklasse + Zubehör
 const cls = () => SHIPS[S.shipCls] || SHIPS[0];
 const shipScale = () => cls().scale;
-const cargoCap = () => Math.floor(up("cargo") * cls().cargo);
-const shipDps = () => up("bug") * cls().dmg * (S.acc.saege ? 1.5 : 1);
-const goldChance = () => GOLD_CH * (S.acc.licht ? 2 : 1);
+const cargoCap = () => Math.floor(up("cargo") * cls().cargo * EX.mult("cargo"));
+const shipDps = () => up("bug") * cls().dmg * (S.acc.saege ? 1.5 : 1) * EX.mult("dps");
+const goldChance = () => GOLD_CH * (S.acc.licht ? 2 : 1) * EX.mult("gold");
 const turboLen = () => S.acc.nitro ? 5 : 3;
 
 // ================== Welt ==================
@@ -81,6 +83,7 @@ function buildZone() {
   drones = []; for (let i = 0; i < up("drohnen"); i++) addDrone();
   BEST = z.items.reduce((a, b) => ITEMS[b[0]].val > ITEMS[a].val ? b[0] : a, z.items[0][0]);
   R3.buildZone(S.zone, blocks, bergs, deco, bossAlive);
+  EX.onZone();
 }
 function near(x, y, rad, fn) {
   const c0 = Math.floor((x - rad) / CELL), c1 = Math.floor((x + rad) / CELL), r0 = Math.floor((y - rad) / CELL), r1 = Math.floor((y + rad) / CELL);
@@ -166,7 +169,7 @@ function quest(k, n) {
 // ================== Eis brechen ==================
 function breakBlock(b, byDrone) {
   b.alive = false; b.resp = rnd(70, 120);
-  R3.fxShatter(b.x, b.y, b.r, !!b.boss, b.gold); snd("break"); if (!byDrone) vib(b.boss ? 400 : 25);
+  R3.fxShatter(b.x, b.y, b.r, !!b.boss, b.gold); EX.onBreak(b, byDrone); snd("break"); if (!byDrone) vib(b.boss ? 400 : 25);
   if (b.boss) {
     S.boss = true; const prize = 5000000 * valMult(); S.money += prize; S.total += prize; S.stars += 10;
     if (!S.skins.includes("wiking")) S.skins.push("wiking");
@@ -197,7 +200,7 @@ function step(dt) {
   let turn = 0;
   if (mag > 0) { const ta = Math.atan2(tx, -ty); let da = ta - ship.a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; turn = clamp(da, -4.2 * dt, 4.2 * dt); ship.a += turn; }
   ship.turn = lerp(ship.turn, turn / Math.max(dt, .001) / 4.2, .1);
-  let target = up("motor") * cls().speed * (tb ? Math.max(mag, .9) * 1.8 : mag); if (ship.contact > 0) target *= tb ? .8 : .42;
+  let target = up("motor") * cls().speed * EX.mult("speed") * (tb ? Math.max(mag, .9) * 1.8 : mag); if (ship.contact > 0) target *= tb ? .8 : .42;
   ship.sp = lerp(ship.sp, target, 1 - Math.exp(-3 * dt));
   const hx = Math.sin(ship.a), hy = -Math.cos(ship.a);
   ship.x += hx * ship.sp * dt; ship.y += hy * ship.sp * dt;
@@ -246,13 +249,13 @@ function step(dt) {
   procT += dt * procRate();
   while (procT >= 1 && S.storage.length) {
     procT -= 1; const t = S.storage.shift(); const v = ITEMS[t].val * valMult();
-    S.money += v; S.total += v; coinAcc += v; S.album[t] = (S.album[t] || 0) + 1; quest("deliver", 1); quest("earn", v);
+    S.money += v; S.total += v; coinAcc += v; S.album[t] = (S.album[t] || 0) + 1; quest("deliver", 1); quest("earn", v); EX.onDeliver(t);
     if (S.album[t] === 1) toast("📖 Neue Album-Karte:<br>" + ITEMS[t].name, 2);
   }
   if (!S.storage.length) procT = Math.min(procT, 1);
   coinT -= dt; if (coinAcc > 0 && coinT <= 0) { floatTxt(FACT.x + rnd(-20, 20), FACT.y, "+" + fmt(coinAcc), "#fff59d", 90); coinAcc = 0; coinT = .35; snd("coin"); }
   // Drohnen
-  const ddps = up("bug") * .35;
+  const ddps = up("bug") * .35 * EX.mult("helper");
   for (const d of drones) {
     let gx, gy;
     if (d.st === "seek") {
@@ -266,7 +269,7 @@ function step(dt) {
         if (b.hp <= 0) { const got = breakBlock(b, true); for (const t of got) { if (d.carry.length < 4) d.carry.push(t); else items.push({ x: b.x, y: b.y, type: t, t: 0, vx: rnd(-60, 60), vy: rnd(-60, 60) }); } d.st = d.carry.length >= 4 ? "home" : "seek"; } }
     }
     if (d.st === "home") { gx = STORE.x; gy = STORE.y - 30; if (Math.hypot(gx - d.x, gy - d.y) < 10) { S.storage.push(...d.carry); d.carry = []; d.st = "seek"; } }
-    if (gx !== undefined) { const dx = gx - d.x, dy = gy - d.y, dd = Math.hypot(dx, dy) || 1, sp = 170; if (dd > 6) { d.x += dx / dd * Math.min(dd, sp * dt); d.y += dy / dd * Math.min(dd, sp * dt); d.a = lerp(d.a, Math.atan2(dx, -dy), .1); } }
+    if (gx !== undefined) { const dx = gx - d.x, dy = gy - d.y, dd = Math.hypot(dx, dy) || 1, sp = 170 * EX.mult("helper"); if (dd > 6) { d.x += dx / dd * Math.min(dd, sp * dt); d.y += dy / dd * Math.min(dd, sp * dt); d.a = lerp(d.a, Math.atan2(dx, -dy), .1); } }
   }
   // Eis friert nach
   for (const b of blocks) { if (b.hit > 0) b.hit -= dt; if (!b.alive && !b.boss) { b.resp -= dt; if (b.resp <= 0 && Math.hypot(ship.x - b.x, ship.y - b.y) > b.r + 60) { b.alive = true; const R = Math.random; b.gold = false; b.max = b.hp = b.base; b.drops = b.drops.filter(t => !t.startsWith("schatz")).map(() => pickItem(z, R)); if (R() < goldChance()) makeGold(b); if (R() < .03) b.animal = R() < .5 ? "pingu" : "robbe"; } } }
@@ -282,6 +285,8 @@ function step(dt) {
   if (helpT > 0) { helpT -= dt; if (helpT <= 0) $("help").style.opacity = 0; }
   autosave += dt; if (autosave > 5) { autosave = 0; save(); checkDaily(); }
   lbT -= dt; if (lbT <= 0) { lbT = 120; lbSubmit().catch(() => {}); }
+  EX.step(dt, time);
+  if (EX.isXmas() && storm <= 0 && snow.length < 70 && Math.random() < .5) snow.push({ x: Math.random() * (OW + 200), y: -10, vx: rnd(-30, -10), vy: rnd(40, 90), r: rnd(1, 2.6) });
 }
 function startStorm() { storm = 30; toast("🌨️ Schneesturm!<br>30 Sekunden doppelte Funde!"); }
 
@@ -330,6 +335,7 @@ function drawOverlay(night) {
   }
   // Schnee
   if (snow.length) { g.fillStyle = "rgba(255,255,255,.85)"; for (const s of snow) { g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.28); g.fill(); } g.fillStyle = "rgba(220,235,255,.1)"; g.fillRect(0, 0, OW, OH); }
+  EX.overlay(g, R3.project, OW, OH);
   // Joystick
   if (joy.on) { g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 3; g.beginPath(); g.arc(joy.ox, joy.oy, 55, 0, 6.28); g.stroke(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(d, 55); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(joy.ox + (d ? dx / d * m : 0), joy.oy + (d ? dy / d * m : 0), 24, 0, 6.28); g.fill(); }
 }
@@ -373,6 +379,7 @@ function showStation() {
     h += `<div class="card"><div class="ic">${c.ic}</div><div class="tx"><b>${c.name}</b><br><small>${c.desc}</small></div>
       <button class="buy blue" data-act="crew" data-k="${k}" ${own || S.money < c.cost ? "disabled" : ""}>${own ? "✅ Im Team" : "💰 " + fmt(c.cost)}</button></div>`; }
   h += `<div class="card"><div class="ic">📈</div><div class="tx"><small>Verarbeitung: <b>${procRate().toFixed(1).replace(".", ",")} Funde/s</b> · Geld-Faktor: <b>x${valMult().toFixed(2).replace(".", ",")}</b> · Lager: ${S.storage.length}</small></div></div>`;
+  h += EX.stationExtra();
   sheet(h, "station");
 }
 function showQuests() {
@@ -401,7 +408,7 @@ function showZones() {
 function showMore() {
   sheet(head("☰ Mehr") + `<div class="mgrid">
     <button data-act="quests"><span>📜</span>Aufträge</button><button data-act="album"><span>📖</span>Sammelalbum</button>
-    <button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button></div>`, "more");
+    ${EX.moreButtons()}<button data-act="lb"><span>🏆</span>Rangliste</button><button data-act="settings"><span>⚙️</span>Einstellungen</button></div>`, "more");
 }
 function shipSvg(i, col) {
   const L = 34 + i * 4;
@@ -424,7 +431,7 @@ function showShips() {
   h += `<h3>FARBEN</h3><div class="card"><div class="ic">🐧</div><div class="tx"><small>⭐ bekommst du für gerettete Tiere (${S.rescued}) und Aufträge.</small></div></div>`;
   for (const s of SKINS) { const own = S.skins.includes(s.id), act = S.skin === s.id;
     h += `<div class="card"><div class="ic"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 2 Q29 10 27 30 Q17 33 7 30 Q5 10 17 2Z" fill="${s.hull}" stroke="${s.hull2}" stroke-width="2"/><rect x="11" y="16" width="12" height="9" fill="${s.cab}"/><path d="M8 18 L8 29 M26 18 L26 29" stroke="${s.stripe}" stroke-width="2"/></svg></div>
-      <div class="tx"><b>${s.name}</b><br><small>${s.cost < 0 ? "Belohnung für das Wikingerschiff" : s.cost === 0 ? "Standard" : s.cost + " ⭐"}</small></div>
+      <div class="tx"><b>${s.name}</b><br><small>${s.cost < 0 ? s.how : s.cost === 0 ? "Standard" : s.cost + " ⭐"}</small></div>
       <button class="buy ${own ? "blue" : "purple"}" data-act="skin" data-k="${s.id}" ${act || (!own && (s.cost < 0 || S.stars < s.cost)) ? "disabled" : ""}>${act ? "Aktiv" : own ? "Nehmen" : s.cost < 0 ? "🔒" : "⭐ " + s.cost}</button></div>`; }
   sheet(h, "ships");
 }
@@ -471,7 +478,7 @@ function showTest() {
   sheet(head("🧪 Test-Menü") + `<div style="display:flex;flex-wrap:wrap;justify-content:center">
     ${t("m1", "+10 Tsd 💰")}${t("m2", "+1 Mio 💰")}${t("m3", "+1 Mrd 💰")}${t("m4", "+100 Mrd 💰")}${t("st", "+25 ⭐")}${t("zones", "Alle Zonen frei")}${t("ups", "Ausbau +5 Stufen")}
     ${t("allb", "Alle Gebäude + Personal")}${t("cargo", "Laderaum füllen")}${t("storm", "Schneesturm starten")}${t("night", "Tageszeit +2 Min")}${t("gold", "Goldene Scholle in der Nähe")}
-    ${t("quests", "Aufträge fertig")}${t("album", "Album +50 je Karte")}${t("off", "1 h offline simulieren")}${t("respawn", "Eis sofort nachfrieren")}${t("boss", "Boss zurücksetzen")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
+    ${t("quests", "Aufträge fertig")}${t("album", "Album +50 je Karte")}${t("off", "1 h offline simulieren")}${t("respawn", "Eis sofort nachfrieren")}${t("boss", "Boss zurücksetzen")}${t("bear", "Eisbär holen")}${t("kraken", "Kraken (Zone 4)")}${t("whale", "Wal")}${t("frei", "Frachter sofort")}${t("wetter", "Wetter wechseln")}${t("spot", "Kiste neben Schiff")}${t("gifts", "Geschenke verteilen")}${t("resfast", "Forschung sofort fertig")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
 }
 function testAction(k) {
   if (k === "m1") S.money += 1e4; if (k === "m2") S.money += 1e6; if (k === "m3") S.money += 1e9; if (k === "m4") S.money += 1e11; if (k === "st") S.stars += 25;
@@ -487,6 +494,15 @@ function testAction(k) {
   if (k === "off") { S.saved = Date.now() - 3600e3; offline(); }
   if (k === "respawn") blocks.forEach(b => { if (!b.alive && !b.boss) b.resp = 0; });
   if (k === "boss") { S.boss = false; buildZone(); }
+  const W = EX.world;
+  if (k === "bear") { W.bearT = 0; }
+  if (k === "kraken") { if (S.zone !== 3) { S.unlocked[3] = true; travel(3); } W.krakenT = 0; }
+  if (k === "whale") W.whaleT = 0;
+  if (k === "frei") { S.bld.exportkai = true; W.freighter.st = "weg"; W.freighter.t = 0; }
+  if (k === "wetter") W.weatherT = 0;
+  if (k === "spot") W.spots.push({ x: ship.x + 40, y: ship.y - 40, t: 0 });
+  if (k === "gifts") { blocks.forEach(b => { if (b.alive && !b.boss && Math.random() < .08) b.gift = true; }); }
+  if (k === "resfast") { if (S.ex.resNow) S.ex.resNow.end = Date.now(); }
   if (k === "fps") { const f = $("fps"); f.style.display = f.style.display === "block" ? "none" : "block"; }
   if (k === "reset") { localStorage.removeItem(SAVE_KEY); S = freshSave(); save(); location.reload(); return; }
   save(); hudCache = ""; toast("🧪 erledigt", 1);
@@ -497,7 +513,7 @@ function offline() {
   if (sec < 60 || d < 1) return;
   const z = ZONES[S.zone]; let avg = 0, tot = 0; z.items.forEach(([t, w]) => { avg += ITEMS[t].val * w; tot += w; }); avg /= tot;
   const perDrone = Math.min(shipDps() * .35 / z.hp, 1.5) * 1.6;
-  const gain = Math.floor(sec * d * perDrone * avg * valMult() * .25);
+  const gain = Math.floor(sec * d * perDrone * avg * valMult() * .25 * EX.mult("offline"));
   if (gain <= 0) return;
   S.money += gain; S.total += gain;
   toast(`🛸 Während du weg warst (${Math.floor(sec / 3600)} h ${Math.floor(sec % 3600 / 60)} min),<br>haben deine Drohnen<br><b>${fmt(gain)} 💰</b> verdient!`, 5);
@@ -509,6 +525,7 @@ $("panel").addEventListener("click", e => {
   const act = b.dataset.act, k = b.dataset.k;
   if (act === "close") return closeSheet();
   if (act === "more") return showMore();
+  if (EX.onAct(act, k)) { hudCache = ""; return; }
   if (act === "ships") return showShips(); if (act === "quests") return showQuests(); if (act === "album") return showAlbum(); if (act === "lb") return showLb(); if (act === "settings") return showSettings();
   if (act === "up") { const c = upCost(k); if (S.money >= c && S.lv[k] < UPS[k].max) { S.money -= c; S.lv[k]++; snd("buy"); vib(20); if (k === "drohnen") addDrone(); save(); } return showUpgrades(); }
   if (act === "bld") { const d = BUILD[k]; if (!S.bld[k] && S.money >= d.cost && (!d.need || S.bld[d.need])) { S.money -= d.cost; S.bld[k] = true; snd("buy"); vib(40); toast(d.ic + " " + d.name + " gebaut!", 2); save(); } return showStation(); }
@@ -556,7 +573,7 @@ function hud(night) {
   $("btnShip").classList.toggle("dot", SHIPS.some((c, i) => !S.ships.includes(i) && S.money >= c.cost) || Object.keys(ACC).some(k => !S.acc[k] && !(ACC[k].minShip && S.shipCls < ACC[k].minShip) && (ACC[k].stars ? S.stars >= ACC[k].stars : S.money >= ACC[k].cost)));
   $("btnUp").classList.toggle("dot", Object.keys(UPS).some(k => S.lv[k] < UPS[k].max && S.money >= upCost(k)));
   $("btnStation").classList.toggle("dot", Object.keys(BUILD).some(k => !S.bld[k] && S.money >= BUILD[k].cost && (!BUILD[k].need || S.bld[BUILD[k].need])) || Object.keys(CREW).some(k => !S.crew[k] && S.money >= CREW[k].cost));
-  $("btnMenu").classList.toggle("dot", !!S.daily && (S.daily.q.some(q => q.done && !q.claimed) || (S.daily.q.every(q => q.claimed) && !S.daily.bonus)));
+  $("btnMenu").classList.toggle("dot", EX.labelInfo().claim || !!S.daily && (S.daily.q.some(q => q.done && !q.claimed) || (S.daily.q.every(q => q.claimed) && !S.daily.bonus)));
   const nz = S.unlocked.indexOf(false); $("btnZone").classList.toggle("dot", nz > 0 && S.money >= ZONES[nz].cost && !(ZONES[nz].needBoss && !S.boss));
 }
 
@@ -579,7 +596,16 @@ window.addEventListener("resize", resize);
 window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } return false; };
 
 // ================== Start & Hauptschleife ==================
+function prestigeReset() {
+  S.money = 0; for (const k in S.lv) S.lv[k] = 0; S.unlocked = ZONES.map((z, i) => i === 0); S.bld = {}; S.crew = {}; S.storage = []; S.cargo = []; S.boss = false; S.auto = false;
+  S.ex.tugs = 0; S.ex.orders = []; travel(0); hudCache = "";
+}
+EX.init({ get S() { return S; }, ship, blocks: () => blocks, bergs: () => bergs, items: () => items, zone: () => ZONES[S.zone], near, toast, snd, vib, floatTxt, save, sheet, head, closeSheet,
+  openPanel: () => openPanel, showStation, valMult, shipDps, shipScale, cargoCap, procRate, BEST: () => BEST, pickItem, makeGold, breakBlock, quest, R3, R3x: X3, sb, IS_TEST, today, itemImg, prestigeReset,
+  bow: () => { const sc = shipScale(); return { x: ship.x + Math.sin(ship.a) * 30 * sc, y: ship.y - Math.cos(ship.a) * 30 * sc, dps: shipDps() * (turboT > 0 ? 3 : 1) }; } });
 R3.init($("gl"), S.gfx);
+X3.init();
+R3.onRender(st => X3.render(st, Object.assign(EX.renderState(), { FR: EX.freighterPos() })));
 resize(); R3.setZoom(S.zoom || 1);
 R3.setShip(S.shipCls, S.acc); R3.setSkin(skin());
 R3.buildStation(S.bld, dockR());
@@ -600,4 +626,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 // Für Tests im Browser
-window.G = { showShips, get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };
+window.G = { EX, showShips, get S() { return S; }, testAction, travel, ship, blocks: () => blocks, showUpgrades, showStation, showQuests, showAlbum, showLb, showZones, showSettings, items: () => items };

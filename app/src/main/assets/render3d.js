@@ -191,6 +191,7 @@ export function buildZone(zi, blocks, bergs, deco, bossAlive) {
   }
   animalModels.forEach(m => zoneRoot.remove(m)); animalModels.clear(); freeAnimals.clear();
   itemSprites.forEach(s => s.visible = false);
+  zoneHooks.forEach(f => f(zi));
 }
 function floeGeo(R, ice) {
   const n = 6 + Math.floor(R() * 3), sh = new THREE.Shape();
@@ -335,7 +336,7 @@ function makeViking() {
 }
 
 // ---------- Tiere ----------
-function makeAnimal(type) {
+function makeAnimal(type, parent) {
   const g = new THREE.Group(), m = (c, r = .6) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   const add = (geo, mat, x, y, z, s) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
   if (type === "pingu") {
@@ -353,7 +354,7 @@ function makeAnimal(type) {
     g.userData.wings = [add(new THREE.BoxGeometry(6, 1, 3), m(0x757575), -5, 2, -2), add(new THREE.BoxGeometry(6, 1, 3), m(0x757575), 5, 2, -2)];
     add(new THREE.ConeGeometry(3.5, 6, 3).rotateX(Math.PI / 2), m(0x757575), 0, 4, 14);
   }
-  zoneRoot.add(g); return g;
+  (parent || zoneRoot).add(g); return g;
 }
 
 // ---------- Drohnen ----------
@@ -475,7 +476,13 @@ export function buildStation(bld, dockR) {
   add(new THREE.BoxGeometry(44, 1.5, 44), new THREE.MeshStandardMaterial({ color: 0x5d4037, map: wm, roughness: .8 }), STORE.x - 62, 10.5, STORE.y - 30);
   // Lichter der Station (nachts)
   for (const [x, z] of [[FACT.x, FACT.y - 50], [600, 2400], [STORE.x, STORE.y - 40]]) { const p = new THREE.PointLight(0xffc870, 0, 420, 1.6); p.position.set(x, 50, z); scene.add(p); dockLights.push(p); }
+  stationHooks.forEach(f => f(bld));
 }
+
+// ---------- Schnittstelle für Erweiterungen ----------
+const zoneHooks = [], stationHooks = [], renderHooks = [];
+export const onZone = f => zoneHooks.push(f), onStation = f => stationHooks.push(f), onRender = f => renderHooks.push(f);
+export function ctx() { return { scene, zoneRoot, stationRoot, waterMat, ship, camTarget: camT, iceGeo: iceMeshes[0] && iceMeshes[0].geometry, fxSpray, fxRing, fxSmoke, labelSprite, makeAnimal }; }
 
 // ---------- Partikel ----------
 function buildParticles() {
@@ -622,6 +629,7 @@ export function render(st) {
     emberData.forEach((d, i) => { if (!d.on) return; d.t += dt; d.y += d.vy * dt; d.x += Math.sin(t * 3 + i) * 10 * dt; const k = d.t / d.life; if (k >= 1) { d.on = false; pos[i * 3 + 1] = -9999; return; } pos[i * 3] = d.x; pos[i * 3 + 1] = d.y; pos[i * 3 + 2] = d.z; col[i * 3] = (1 - k); col[i * 3 + 1] = (1 - k) * .45; col[i * 3 + 2] = 0; });
     embers.geometry.attributes.position.needsUpdate = embers.geometry.attributes.color.needsUpdate = true; }
   stepParticles(dt);
+  renderHooks.forEach(f => f(st));
   renderer.render(scene, camera);
 }
 function stepParticles(dt) {
