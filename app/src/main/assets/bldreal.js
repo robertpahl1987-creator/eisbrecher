@@ -159,3 +159,17 @@ export function realMill(mill) {
   box(mill, 120, 18, 2, M("weathered_planks", 0x9a7350), 0, 12, 33, 16);
   box(mill, 100, 6, 10, steel(0x46505a), -10, 8, -5, 10);
 }
+// Wohnhaus im Holzfällerdorf (4 Varianten), gibt die Schornstein-Spitze für den Rauch zurück
+export function cottage(g, v) {
+  const W = [[46, 34, 0xf0e8da, "plastered_wall", "clay_roof_tiles"], [40, 30, 0xb08a68, "brown_planks_07", "grey_roof_01"], [50, 36, 0xffffff, "red_brick_03", "roof_tiles"], [42, 32, 0xd9cdb8, "weathered_planks", "clay_roof_tiles"]][v % 4];
+  const [w, d, col, wall, roof] = W, wm = M(wall, col); stoneBase(g, w, d, 3);
+  box(g, w, 20, d, wm, 0, 13, 0, 20);
+  if (v % 2 === 0) timberFrame(g, w, d, 20, 3, 0x3b2616);
+  gableRoof(g, w, d, 23, .75, M(roof, 0xffffff), wm, 3.5, "x");
+  barnDoor(g, -w / 4, -d / 2, 8, 13, [0x6d3b1f, 0x2e5d3a, 0x7a2a22, 0x37474f][v % 4]); windowAt(g, w / 5, 14, -d / 2 - .2, 7, 7, 0xffffff); windowAt(g, -w / 5, 14, d / 2 + .2, 7, 7, 0xffffff, 1);
+  lamp(g, -w / 4, 16, -d / 2);
+  // Holzstapel und Zaun vor dem Haus
+  for (let i = 0; i < 3; i++) box(g, 12, 2.4, 4, M("pine_bark", 0x9c7a5a), w / 2 + 6, 1.2 + i * 2.4, -d / 4 + (i % 2), 6);
+  const fw = M("rough_wood", 0x8a6a4a); for (let x = -w / 2; x <= w / 2; x += 8) box(g, 1.2, 7, 1.2, fw, x, 3.5, -d / 2 - 12, 6); box(g, w, 1, .8, fw, 0, 5.5, -d / 2 - 12, 6); box(g, w, 1, .8, fw, 0, 2.5, -d / 2 - 12, 6);
+  const top = new THREE.Object3D(); top.position.set(w / 4, 23 + d / 2 * .75 + 6, 3); g.add(top); chimney(g, w / 4, 23 + d / 4, 3, d / 2 * .75 + 4); return top;
+}

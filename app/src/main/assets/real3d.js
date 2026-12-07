@@ -98,7 +98,7 @@ export function groundMats(style) {
   if (!PAK.ok) return null;
   const tile = 42;
   return {
-    outer: pbr(style === "fichte" ? "snow_02" : "leafy_grass", 5000 / tile),
+    outer: pbr(style === "fichte" ? "snow_02" : "leafy_grass", 5000 / tile, 5000 / tile, { color: style === "fichte" ? 0xffffff : 0x8fa868 }),
     forest: pbr(GROUND[style], (WW + 200) / tile, (FOREST_Y + 100) / tile, { transparent: true, depthWrite: false }),
     path: pbr(style === "fichte" ? "snow_02" : "dirt_floor", 1, FOREST_Y / 46),
     base: pbr("forest_ground_04", 1300 / 40, 420 / 40, { color: 0xb8a890 }),

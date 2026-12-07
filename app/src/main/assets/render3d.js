@@ -5,6 +5,7 @@ import { ZONES, ITEMS, VEHICLES, BUILD, WW, FOREST_Y, WH, DROP, MILL, PILE, STAC
 import { PAK, loadPak, pbr } from "./pak.js";
 import { foliageShader, realTree, groundMats, edgeAlpha, envFor, makeWorker, addSilhouette, setWorkerOutfit, animWorker, axeModel, makeFox, animFox, makeBirds, stepBirds, scatterForest, baseProps } from "./real3d.js";
 import { BLD_REAL, realMill, M as RM } from "./bldreal.js";
+import { buildWorld, hillForest, buildVillage, zoneBirds, updateWorld } from "./world.js";
 import { initAtmo, updateAtmo, setWetMaterials } from "./atmo.js";
 import { grassTex, dirtTex, barkTex, leafTex, plaidTex, ringsTex, woodTex, corrugatedTex, rockTex, snowTex, hullTex, cashTex } from "./textures.js";
 
@@ -48,6 +49,7 @@ export function init(canvas, q) {
   buildBase(); buildFx();
   player = makeCharacter(true); player.children[0].scale.setScalar(1.35); scene.add(player);
   initAtmo(scene, quality);
+  if (PAK.ok) buildWorld(scene, ground, null, quality);
   if (PAK.ok) {
     realPl = makeWorker("klassik"); player.add(realPl); addSilhouette(realPl);
     player.children[0].traverse(o => { if (o.isMesh) o.visible = false; }); playerParts.rack.position.set(0, 10.5, 2.6);
@@ -163,7 +165,7 @@ export function buildZone(zi, trees) {
   zone.leafTint = leafTint;
   for (let i = 0; i < n; i++) { for (let k = 1; k < parts.length; k++) parts[k].mesh.setColorAt(i, leafTint(zone.leaf[treeRef[i].ci])); parts[0].mesh.setColorAt(i, tmpC.set(st.col)); stumps.setColorAt(i, tmpC.set(RT ? "#ffffff" : st.col)); }
   // Unterholz, Felsen, Totholz
-  if (PAK.ok) zoneRoot.add(scatterForest(zone.style, trees, quality));
+  if (PAK.ok) { zoneRoot.add(scatterForest(zone.style, trees, quality)); hillForest(scene, RT, i => leafTint(zone.leaf[i % zone.leaf.length]).clone(), quality); zoneBirds(scene, zone.style); }
   zone.st = st;
   for (const t of trees) t.dirty = true;
   // Fallende Bäume (Animation)
@@ -229,6 +231,7 @@ export function buildBuildings(bld) {
   labels.forEach(l => baseRoot.remove(l)); labels = [];
   baseRoot.children.filter(o => o.userData.bld).forEach(o => baseRoot.remove(o));
   for (const k in BUILD) if (bld[k]) { const b = BUILD[k], g = new THREE.Group(); g.position.set(b.x, 0, b.y); g.userData.bld = k; baseRoot.add(g); (PAK.ok && BLD_REAL[k] ? BLD_REAL[k] : BLD_FN[k])(g); const l = labelSprite(b.name.toUpperCase(), "#fff8e1", 10); l.position.set(b.x, 60, b.y); l.userData.bld = k; baseRoot.add(l); }
+  buildVillage(scene, Math.min(8, 2 + Object.values(bld).filter(Boolean).length));
   // Straße für die Lkws
   if (bld.rampe) { const [dm, dn] = tc(dirtTex(), 8, 1); const r = mesh(new THREE.PlaneGeometry(600, 34).rotateX(-Math.PI / 2), (gm2 && gm2.road) || new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, color: 0x9e9e9e, roughness: .95 }), 1380, .4, 1760, baseRoot, false); r.userData.bld = "road"; }
 }
@@ -365,6 +368,7 @@ export function render(st) {
   hemi.intensity = .14 + day * .5; scene.environmentIntensity = .15 + day * .5;
   const sky = tmpC.set(zone.sky).lerp(C("#081426"), night * .85); if (dusk > 0) sky.lerp(C("#ff9e6b"), dusk * .3); if (rain) sky.lerp(C("#78909c"), .45);
   scene.background.copy(sky); scene.fog.color.copy(sky); scene.fog.near = camDist * (rain ? .7 : 1.2); scene.fog.far = camDist * (rain ? 2 : 3.2);
+  updateWorld(t, dt, night);
   updateAtmo({ t, dt, night, dusk, rain, camT, sunPos: sun.position, zone });
   headLight.intensity = night > .35 ? (night - .35) * 6000 : 0;
   winMats.forEach(m => m.emissiveIntensity = .05 + night * 1.6);
