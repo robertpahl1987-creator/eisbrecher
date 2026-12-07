@@ -422,7 +422,7 @@ function showTest() {
   const t = (k, l) => `<button class="buy purple" style="margin:4px;min-width:46%" data-act="t" data-k="${k}">${l}</button>`;
   sheet(head("🧪 Test-Menü") + `<div style="display:flex;flex-wrap:wrap;justify-content:center">${t("m1", "+10 Tsd 💰")}${t("m2", "+1 Mio 💰")}${t("m3", "+1 Mrd 💰")}${t("m4", "+100 Mrd 💰")}${t("st", "+25 ⭐")}
     ${t("zones", "Alle Wälder frei")}${t("ups", "Ausbau +5")}${t("allb", "Alle Gebäude")}${t("allv", "Alle Fahrzeuge & Werkzeuge")}${t("cargo", "Rucksack füllen")}
-    ${t("fire", "Waldbrand")}${t("storm", "Sturm")}${t("beetle", "Borkenkäfer")}${t("bear", "Bär")}${t("truck", "Lkw sofort")}${t("night", "Tageszeit +2 Min")}${t("tut", "Tutorial neu")}${t("mis", "Mission +1")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
+    ${t("fire", "Waldbrand")}${t("storm", "Sturm")}${t("rain", "Regen")}${t("beetle", "Borkenkäfer")}${t("bear", "Bär")}${t("truck", "Lkw sofort")}${t("night", "Tageszeit +2 Min")}${t("tut", "Tutorial neu")}${t("mis", "Mission +1")}${t("fps", "FPS anzeigen")}${t("reset", "Alles zurücksetzen")}</div>`, "test");
 }
 function testAction(k) {
   if (k === "m1") S.money += 1e4; if (k === "m2") S.money += 1e6; if (k === "m3") S.money += 1e9; if (k === "m4") S.money += 1e11; if (k === "st") S.stars += 25;
@@ -431,7 +431,7 @@ function testAction(k) {
   if (k === "allb") for (const b in BUILD) S.bld[b] = true;
   if (k === "allv") { S.vehs = VEHICLES.map(v => v.id); S.tools = TOOLS.map((t, i) => i); S.bld.garage = true; }
   if (k === "cargo") while (S.cargo.length < cap()) S.cargo.push(wood());
-  if (k === "fire") { fireT = 0; S.tut = 99; } if (k === "storm") { stormT = 0; S.tut = 99; } if (k === "beetle") { beetleT = 0; S.tut = 99; } if (k === "bear") { bearT = 0; S.tut = 99; while (S.pile.length < 20) S.pile.push(wood()); }
+  if (k === "fire") { fireT = 0; S.tut = 99; } if (k === "storm") { stormT = 0; S.tut = 99; } if (k === "rain") { rainT = 0; S.tut = 99; } if (k === "beetle") { beetleT = 0; S.tut = 99; } if (k === "bear") { bearT = 0; S.tut = 99; while (S.pile.length < 20) S.pile.push(wood()); }
   if (k === "truck") { S.bld.rampe = true; truck.st = "weg"; truck.t = 0; }
   if (k === "night") S.dayOffset += 120;
   if (k === "tut") { S.tut = 0; tutStart = null; } if (k === "mis") S.mission = Math.min(S.mission + 1, MISSIONS.length);

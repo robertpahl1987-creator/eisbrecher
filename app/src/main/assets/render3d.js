@@ -5,6 +5,7 @@ import { ZONES, ITEMS, VEHICLES, BUILD, WW, FOREST_Y, WH, DROP, MILL, PILE, STAC
 import { PAK, loadPak, pbr } from "./pak.js";
 import { foliageShader, realTree, groundMats, edgeAlpha, envFor, makeWorker, addSilhouette, setWorkerOutfit, animWorker, axeModel, makeFox, animFox, makeBirds, stepBirds, scatterForest, baseProps } from "./real3d.js";
 import { BLD_REAL, realMill, M as RM } from "./bldreal.js";
+import { initAtmo, updateAtmo, setWetMaterials } from "./atmo.js";
 import { grassTex, dirtTex, barkTex, leafTex, plaidTex, ringsTex, woodTex, corrugatedTex, rockTex, snowTex, hullTex, cashTex } from "./textures.js";
 
 const C = c => new THREE.Color(c);
@@ -46,6 +47,7 @@ export function init(canvas, q) {
   ground = mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), groundMat, WW / 2, 0, WH / 2, scene, false);
   buildBase(); buildFx();
   player = makeCharacter(true); player.children[0].scale.setScalar(1.35); scene.add(player);
+  initAtmo(scene, quality);
   if (PAK.ok) {
     realPl = makeWorker("klassik"); player.add(realPl); addSilhouette(realPl);
     player.children[0].traverse(o => { if (o.isMesh) o.visible = false; }); playerParts.rack.position.set(0, 10.5, 2.6);
@@ -134,7 +136,7 @@ export function buildZone(zi, trees) {
   // Waldweg zum Holzplatz
   if (GM) mesh(new THREE.PlaneGeometry(46, FOREST_Y).rotateX(-Math.PI / 2), GM.path, 600, .3, FOREST_Y / 2 + 20, zoneRoot, false);
   else { const [dm, dn] = tc(dirtTex(), 1, 12); mesh(new THREE.PlaneGeometry(46, FOREST_Y).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, roughness: .95, color: zone.snow ? 0xcfd8dc : 0xffffff }), 600, .3, FOREST_Y / 2 + 20, zoneRoot, false); }
-  gm2 = GM;
+  gm2 = GM; if (GM) setWetMaterials([GM.forest, GM.outer, GM.path, baseGround && baseGround.material, GM.road]);
   // Bäume als Instanzen
   const st = treeStyle(zone.style, zone), n = trees.length, R = mul(7 + zi);
   const [bm, bn] = tc(barkTex(st.bark), 1, 3);
@@ -363,6 +365,7 @@ export function render(st) {
   hemi.intensity = .14 + day * .5; scene.environmentIntensity = .15 + day * .5;
   const sky = tmpC.set(zone.sky).lerp(C("#081426"), night * .85); if (dusk > 0) sky.lerp(C("#ff9e6b"), dusk * .3); if (rain) sky.lerp(C("#78909c"), .45);
   scene.background.copy(sky); scene.fog.color.copy(sky); scene.fog.near = camDist * (rain ? .7 : 1.2); scene.fog.far = camDist * (rain ? 2 : 3.2);
+  updateAtmo({ t, dt, night, dusk, rain, camT, sunPos: sun.position, zone });
   headLight.intensity = night > .35 ? (night - .35) * 6000 : 0;
   winMats.forEach(m => m.emissiveIntensity = .05 + night * 1.6);
   // Figur oder Fahrzeug
