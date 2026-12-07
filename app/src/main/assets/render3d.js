@@ -2,6 +2,8 @@
 // Welt: x → X, y → Z (Holzplatz unten = großes Z), Höhe = Y. 1 Einheit ≈ 10 cm.
 import * as THREE from "./three.module.js";
 import { ZONES, ITEMS, VEHICLES, BUILD, WW, FOREST_Y, WH, DROP, MILL, PILE, STACK, CASH } from "./data.js";
+import { PAK, loadPak, pbr } from "./pak.js";
+import { foliageShader, realTree, groundMats, edgeAlpha, envFor, makeWorker, addSilhouette, setWorkerOutfit, animWorker, axeModel, makeFox, animFox, makeBirds, stepBirds, scatterForest, baseProps } from "./real3d.js";
 import { grassTex, dirtTex, barkTex, leafTex, plaidTex, ringsTex, woodTex, corrugatedTex, rockTex, snowTex, hullTex, cashTex } from "./textures.js";
 
 const C = c => new THREE.Color(c);
@@ -12,15 +14,20 @@ const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THRE
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const std = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function mesh(geo, mat, x, y, z, parent, cast = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; if (parent) parent.add(m); return m; }
+function pk(n, r1, r2) { const t = PAK.tex[n]; if (!t) return null; const m = t.map.clone(), nn = t.normal.clone(); m.needsUpdate = nn.needsUpdate = true; m.repeat.set(r1, r2); nn.repeat.set(r1, r2); return [m, nn]; }
+const wt = (r1, r2) => pk("brown_planks_07", 3, 2) || wt(r1, r2);
+const ctx = (r1, r2) => pk("corrugated_iron", 4, 2) || tc(corrugatedTex(), r1, r2);
 function tc(t, r1, r2 = r1) { const m = t.map.clone(), n = t.normal.clone(); m.needsUpdate = n.needsUpdate = true; m.repeat.set(r1, r2); n.repeat.set(r1, r2); return [m, n]; }
 
 let renderer, scene, camera, pmrem, sun, hemi, headLight;
 let quality = "ultra", W = 1, H = 1, camDist = 600, zoom = 1, camMode = "standard", camYawV = 0, focus = null, timeU = { value: 0 };
 const camT = new THREE.Vector3(DROP.x, 0, DROP.y);
-let ground, groundMat, zoneRoot, baseRoot, zone = null, zoneIdx = -1;
+let baseGround, ground, groundMat, zoneRoot, baseRoot, zone = null, zoneIdx = -1;
 let parts = [], ghosts = [], stumps, treeRef = [], fallers = [];
 let player, playerParts = {}, toolHolder, ghost, vehRoot, vehModel = null, vehId = "", carryMesh;
 let logMesh, flyMesh, pileMesh, boardMesh, cashMesh, chipMesh, chipData = [], dust, dustData = [], leaves, leafData = [], fires = [], smokes = [], flies;
+let realPl = null, birds = null, decor = null, gm2 = null;
+export { loadPak };
 let workerModels = [], animalModels = new Map(), truck, millSaw, beltLogs = [], labels = [], winMats = [], lastBld = "", outfitKey = "";
 
 // ---------- Grundaufbau ----------
@@ -38,10 +45,18 @@ export function init(canvas, q) {
   ground = mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), groundMat, WW / 2, 0, WH / 2, scene, false);
   buildBase(); buildFx();
   player = makeCharacter(true); player.children[0].scale.setScalar(1.35); scene.add(player);
+  if (PAK.ok) {
+    realPl = makeWorker("klassik"); player.add(realPl); addSilhouette(realPl);
+    player.children[0].traverse(o => { if (o.isMesh) o.visible = false; }); playerParts.rack.position.set(0, 10.5, 2.6);
+    realPl.userData.holder.add(toolHolder); toolHolder.position.set(0, 0, 0); toolHolder.rotation.set(0, 0, 0); toolHolder.scale.setScalar(1);
+    birds = makeBirds(scene, 5); baseRoot.add(baseProps());
+    if (baseGround) { const bm = groundMats("kiefer"); baseGround.material = bm.base; }
+  }
   vehRoot = new THREE.Group(); scene.add(vehRoot);
   headLight = new THREE.SpotLight(0xfff2cc, 0, 400, .7, .5, 1.2); headLight.position.set(0, 20, 0); headLight.target.position.set(0, 0, -140); player.add(headLight, headLight.target);
   setQuality(q);
 }
+function isIn(o, p) { while (o) { if (o === p) return true; o = o.parent; } return false; }
 export function setQuality(q) {
   quality = QUAL[q] ? q : "ultra";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUAL[quality].pr));
@@ -102,43 +117,58 @@ export function buildZone(zi, trees) {
   zone = ZONES[zi]; zoneIdx = zi;
   if (zoneRoot) { zoneRoot.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); }); scene.remove(zoneRoot); }
   zoneRoot = new THREE.Group(); scene.add(zoneRoot);
-  if (scene.environment) scene.environment.dispose();
-  scene.environment = skyEnv(zone.sky, zone.ground); scene.background = C(zone.sky); scene.fog = new THREE.Fog(C(zone.sky), camDist * 1.2, camDist * 3);
+  const env = PAK.ok ? envFor(zone.style, pmrem) : null;
+  if (scene.environment && !scene.environment.userData.cached) scene.environment.dispose();
+  scene.environment = env || skyEnv(zone.sky, zone.ground); if (env) env.userData.cached = true;
+  scene.background = C(zone.sky); scene.fog = new THREE.Fog(C(zone.sky), camDist * 1.2, camDist * 3);
+  const GM = groundMats(zone.style);
   // Boden
-  if (zone.snow) { const [m, n] = tc(snowTex(), 50); groundMat.map = m; groundMat.normalMap = n; groundMat.color.set("#ffffff"); }
+  if (GM) { ground.material = GM.outer; if (zone.style === "kristall") GM.outer.color.set("#b9a6e0"); }
+  else if (zone.snow) { const [m, n] = tc(snowTex(), 50); groundMat.map = m; groundMat.normalMap = n; groundMat.color.set("#ffffff"); }
   else { const [m, n] = tc(grassTex(101 + zi), 60); groundMat.map = m; groundMat.normalMap = n; groundMat.color.set(zone.ground).lerp(C("#ffffff"), .35); }
   groundMat.needsUpdate = true;
-  // Waldboden unter den Bäumen etwas dunkler
-  const fl = mesh(new THREE.PlaneGeometry(WW + 200, FOREST_Y + 100).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: zone.snow ? 0xdfe8ef : C(zone.ground).multiplyScalar(.75), map: groundMat.map, normalMap: groundMat.normalMap, roughness: 1, transparent: true, opacity: .55, depthWrite: false }), WW / 2, .15, FOREST_Y / 2 - 30, zoneRoot, false);
+  // Waldboden unter den Bäumen
+  if (GM) { GM.forest.alphaMap = edgeAlpha(); if (zone.style === "kristall") GM.forest.color.set("#c9b8ff"); const fl = mesh(new THREE.PlaneGeometry(WW + 200, FOREST_Y + 100).rotateX(-Math.PI / 2), GM.forest, WW / 2, .15, FOREST_Y / 2 - 30, zoneRoot, false); fl.renderOrder = -1; }
+  else mesh(new THREE.PlaneGeometry(WW + 200, FOREST_Y + 100).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: zone.snow ? 0xdfe8ef : C(zone.ground).multiplyScalar(.75), map: groundMat.map, normalMap: groundMat.normalMap, roughness: 1, transparent: true, opacity: .55, depthWrite: false }), WW / 2, .15, FOREST_Y / 2 - 30, zoneRoot, false);
   // Waldweg zum Holzplatz
-  const [dm, dn] = tc(dirtTex(), 1, 12); const path = mesh(new THREE.PlaneGeometry(46, FOREST_Y).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, roughness: .95, color: zone.snow ? 0xcfd8dc : 0xffffff }), 600, .3, FOREST_Y / 2 + 20, zoneRoot, false);
+  if (GM) mesh(new THREE.PlaneGeometry(46, FOREST_Y).rotateX(-Math.PI / 2), GM.path, 600, .3, FOREST_Y / 2 + 20, zoneRoot, false);
+  else { const [dm, dn] = tc(dirtTex(), 1, 12); mesh(new THREE.PlaneGeometry(46, FOREST_Y).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, roughness: .95, color: zone.snow ? 0xcfd8dc : 0xffffff }), 600, .3, FOREST_Y / 2 + 20, zoneRoot, false); }
+  gm2 = GM;
   // Bäume als Instanzen
   const st = treeStyle(zone.style, zone), n = trees.length, R = mul(7 + zi);
   const [bm, bn] = tc(barkTex(st.bark), 1, 3);
-  const trunkGeo = new THREE.CylinderGeometry(.75, 1, 1, 9, 1).translate(0, .5, 0);
+  const RT = realTree(zone.style, new THREE.MeshStandardMaterial({ color: 0xffffff, map: bm, normalMap: bn, roughness: .9 }));
+  if (RT) { st.real = true; st.trunk = RT.trunk; st.parts = [[RT.crownGeo, "leaf", 0, 0, 0]]; st.mats.leaf = RT.crownMat; st.col = "#ffffff"; }
+  const trunkGeo = RT ? RT.trunkGeo : new THREE.CylinderGeometry(.75, 1, 1, 9, 1).translate(0, .5, 0);
+  trunkGeo.userData.keep = false;
   parts = []; ghosts = [];
-  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, map: bm, normalMap: bn, roughness: .9 }), n);
+  const trunk = new THREE.InstancedMesh(trunkGeo, RT ? RT.trunkMat : new THREE.MeshStandardMaterial({ color: 0xffffff, map: bm, normalMap: bn, roughness: .9 }), n);
   trunk.userData.trunk = st.trunk; parts.push({ mesh: trunk, off: [0, 0, 0], trunk: true });
   for (const [geo, mk, x, y, z] of st.parts) {
     const m = new THREE.InstancedMesh(geo, st.mats[mk], n); parts.push({ mesh: m, off: [x, y, z], kind: mk });
-    const gm = st.mats[mk].clone(); gm.transparent = true; gm.opacity = .35; gm.depthWrite = false;
+    const gm = st.mats[mk].clone(); gm.transparent = true; gm.opacity = st.real ? .5 : .35; gm.depthWrite = false; if (st.real) gm.alphaTest = .2; if (st.real) foliageShader(gm);
     const gh = new THREE.InstancedMesh(geo, gm, 40); gh.count = 0; gh.frustumCulled = false; zoneRoot.add(gh); ghosts.push(gh);
   }
   for (const p of parts) { p.mesh.castShadow = true; p.mesh.receiveShadow = true; p.mesh.frustumCulled = false; zoneRoot.add(p.mesh); }
   // Baumstümpfe
-  const stumpGeo = new THREE.CylinderGeometry(1, 1.15, 1, 10).translate(0, .5, 0);
-  stumps = new THREE.InstancedMesh(stumpGeo, [new THREE.MeshStandardMaterial({ map: bm, roughness: .9 }), new THREE.MeshStandardMaterial({ map: ringsTex(ITEMS[zone.wood].end), roughness: .8 }), new THREE.MeshStandardMaterial({ color: 0x3e2723 })], n);
+  const stumpGeo = new THREE.CylinderGeometry(1, 1.15, 1, 12).translate(0, .5, 0);
+  const sb = RT && RT.barkName ? pk(RT.barkName, 2, .4) : null;
+  stumps = new THREE.InstancedMesh(stumpGeo, [new THREE.MeshStandardMaterial({ map: sb ? sb[0] : bm, normalMap: sb ? sb[1] : null, roughness: .9 }), new THREE.MeshStandardMaterial({ map: ringsTex(ITEMS[zone.wood].end), roughness: .8 }), new THREE.MeshStandardMaterial({ color: 0x3e2723 })], n);
   stumps.castShadow = true; stumps.frustumCulled = false; zoneRoot.add(stumps);
   treeRef = trees.map((t, i) => { t.sc = t.sc || (.8 + R() * .45); t.rot = t.rot || R() * 6.28; t.ci = Math.floor(R() * zone.leaf.length); return t; });
-  for (let i = 0; i < n; i++) { for (let k = 1; k < parts.length; k++) parts[k].mesh.setColorAt(i, tmpC.set(zone.leaf[treeRef[i].ci])); parts[0].mesh.setColorAt(i, tmpC.set(st.col)); stumps.setColorAt(i, tmpC.set(st.col)); }
+  const leafTint = c => RT ? tmpC.set(c).lerp(C("#ffffff"), zone.style === "eiche" ? .85 : .6) : tmpC.set(c);
+  zone.leafTint = leafTint;
+  for (let i = 0; i < n; i++) { for (let k = 1; k < parts.length; k++) parts[k].mesh.setColorAt(i, leafTint(zone.leaf[treeRef[i].ci])); parts[0].mesh.setColorAt(i, tmpC.set(st.col)); stumps.setColorAt(i, tmpC.set(RT ? "#ffffff" : st.col)); }
+  // Unterholz, Felsen, Totholz
+  if (PAK.ok) zoneRoot.add(scatterForest(zone.style, trees, quality));
   zone.st = st;
   for (const t of trees) t.dirty = true;
   // Fallende Bäume (Animation)
   fallers.forEach(f => scene.remove(f.g)); fallers = [];
   for (let i = 0; i < 6; i++) {
     const g = new THREE.Group(); g.visible = false; scene.add(g);
-    const tr = mesh(trunkGeo, parts[0].mesh.material, 0, 0, 0, g); tr.userData.trunk = true;
-    for (let k = 1; k < parts.length; k++) { const m = mesh(parts[k].mesh.geometry, parts[k].mesh.material.clone(), 0, 0, 0, g); m.userData.off = parts[k].off; }
+    const tr = mesh(parts[0].mesh.geometry, parts[0].mesh.material, 0, 0, 0, g); tr.userData.trunk = true;
+    for (let k = 1; k < parts.length; k++) { const m = mesh(parts[k].mesh.geometry, parts[k].mesh.material.clone(), 0, 0, 0, g); if (st.real) foliageShader(m.material); m.userData.off = parts[k].off; }
     fallers.push({ g, on: false });
   }
 }
@@ -147,7 +177,7 @@ export function fellTree(t, dir) {
   const f = fallers.find(o => !o.on) || fallers[0]; if (!f) return;
   f.on = true; f.t = 0; f.dir = dir; f.tree = t; f.g.visible = true; f.g.position.set(t.x, 0, t.y);
   const h = zone.st.trunk[1] * t.sc, r = zone.st.trunk[0] * t.sc;
-  f.g.children.forEach((m, k) => { if (m.userData.trunk) m.scale.set(r, h, r); else { const o = m.userData.off; m.position.set(o[0] * t.sc, o[1] * t.sc, o[2] * t.sc); m.scale.setScalar(t.sc); m.material.color.set(zone.leaf[t.ci]); m.material.opacity = 1; m.material.transparent = false; } });
+  f.g.children.forEach((m, k) => { if (m.userData.trunk) { if (zone.st.real) m.scale.setScalar(t.sc); else m.scale.set(r, h, r); } else { const o = m.userData.off; m.position.set(o[0] * t.sc, o[1] * t.sc, o[2] * t.sc); m.scale.setScalar(t.sc); m.material.color.copy(zone.leafTint(zone.leaf[t.ci])); m.material.opacity = 1; m.material.transparent = false; } });
   f.g.rotation.set(0, dir, 0);
 }
 
@@ -155,17 +185,17 @@ export function fellTree(t, dir) {
 function buildBase() {
   baseRoot = new THREE.Group(); scene.add(baseRoot);
   const [dm, dn] = tc(dirtTex(), 10, 4);
-  mesh(new THREE.PlaneGeometry(1300, 420).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, roughness: .95 }), 600, .25, WH - 190, baseRoot, false);
+  baseGround = mesh(new THREE.PlaneGeometry(1300, 420).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dm, normalMap: dn, roughness: .95 }), 600, .25, WH - 190, baseRoot, false);
   // Abgabe-Zone
   const dz = new THREE.Group(); dz.position.set(DROP.x, .5, DROP.y); baseRoot.add(dz);
   for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283; const d = mesh(new THREE.BoxGeometry(2.2, .6, DROP.r * .1), new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: .5 }), Math.cos(a) * DROP.r, 0, Math.sin(a) * DROP.r, dz, false); d.rotation.y = -a; }
   const dl = labelSprite("⬇ ABGABE", "#ffe082", 11); dl.position.set(DROP.x, 22, DROP.y - DROP.r - 4); baseRoot.add(dl);
   // Sägewerk
-  const [wm] = tc(woodTex(), .03, .02), wood = new THREE.MeshStandardMaterial({ color: 0xc8a27a, map: wm, roughness: .85 });
+  const [wm] = wt(.03, .02), wood = new THREE.MeshStandardMaterial({ color: 0xc8a27a, map: wm, roughness: .85 });
   const mill = new THREE.Group(); mill.position.set(MILL.x, 0, MILL.y); baseRoot.add(mill);
   mesh(new THREE.BoxGeometry(120, 3, 70), std(0x8d6e63, .9), 0, 1.5, 0, mill);
   for (const [x, z] of [[-55, -30], [55, -30], [-55, 30], [55, 30], [0, 30], [0, -30]]) mesh(new THREE.BoxGeometry(5, 42, 5), wood, x, 22, z, mill);
-  const [rm, rn] = tc(woodTex(), .05, .05); const roof = mesh(new THREE.CylinderGeometry(42, 42, 130, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb07a52, map: rm, normalMap: rn, roughness: .8 }), 0, 46, 0, mill); roof.scale.set(1, .35, 1);
+  const [rm, rn] = wt(.05, .05); const roof = mesh(new THREE.CylinderGeometry(42, 42, 130, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb07a52, map: rm, normalMap: rn, roughness: .8 }), 0, 46, 0, mill); roof.scale.set(1, .35, 1);
   mesh(new THREE.BoxGeometry(100, 6, 10), std(0x455a64, .5, .5), -10, 8, -5, mill);
   millSaw = mesh(new THREE.CylinderGeometry(11, 11, 1, 32).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: .2, metalness: .9 }), 30, 16, -5, mill);
   mesh(new THREE.BoxGeometry(14, 12, 14), std(0xffb300, .5, .3), 30, 7, 6, mill);
@@ -178,12 +208,12 @@ function buildBase() {
   mesh(new THREE.BoxGeometry(60, 5, 12), std(0x37474f, .5, .5), 548, 3, 1815, baseRoot);
 }
 const BLD_FN = {
-  garage: g => { const ct = corrugatedTex(), [cm, cn] = tc(ct, 3, 1); mesh(new THREE.BoxGeometry(90, 34, 60), new THREE.MeshStandardMaterial({ color: 0x1e88e5, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 17, 0, g); const r = mesh(new THREE.CylinderGeometry(32, 32, 92, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0xb0bec5, .4, .6), 0, 40, 0, g); r.scale.set(1, .35, 1); for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(32, 26, 1), std(0xeceff1, .4, .5), sx * 22, 13, -30.6, g); },
-  lager: g => { const ct = corrugatedTex(), [cm, cn] = tc(ct, 3, 1); mesh(new THREE.BoxGeometry(120, 38, 70), new THREE.MeshStandardMaterial({ color: 0x8d6e63, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 19, 0, g); const r = mesh(new THREE.CylinderGeometry(40, 40, 122, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x5d4037, .7), 0, 44, 0, g); r.scale.set(1, .35, 1); mesh(new THREE.BoxGeometry(40, 30, 1), std(0x3e2723), 0, 15, -35.6, g); },
-  hobel: g => { const [wm] = tc(woodTex(), .03, .02); mesh(new THREE.BoxGeometry(80, 30, 50), new THREE.MeshStandardMaterial({ color: 0xd7a86e, map: wm, roughness: .8 }), 0, 15, 0, g); const r = mesh(new THREE.CylinderGeometry(30, 30, 82, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x2e7d32, .7), 0, 36, 0, g); r.scale.set(1, .45, 1); mesh(new THREE.CylinderGeometry(3, 3, 30, 10), std(0x9e9e9e, .4, .6), 30, 45, 10, g); },
+  garage: g => { const [cm, cn] = ctx(3, 1); mesh(new THREE.BoxGeometry(90, 34, 60), new THREE.MeshStandardMaterial({ color: 0x1e88e5, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 17, 0, g); const r = mesh(new THREE.CylinderGeometry(32, 32, 92, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0xb0bec5, .4, .6), 0, 40, 0, g); r.scale.set(1, .35, 1); for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(32, 26, 1), std(0xeceff1, .4, .5), sx * 22, 13, -30.6, g); },
+  lager: g => { const [cm, cn] = ctx(3, 1); mesh(new THREE.BoxGeometry(120, 38, 70), new THREE.MeshStandardMaterial({ color: 0x8d6e63, map: cm, normalMap: cn, roughness: .5, metalness: .3 }), 0, 19, 0, g); const r = mesh(new THREE.CylinderGeometry(40, 40, 122, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x5d4037, .7), 0, 44, 0, g); r.scale.set(1, .35, 1); mesh(new THREE.BoxGeometry(40, 30, 1), std(0x3e2723), 0, 15, -35.6, g); },
+  hobel: g => { const [wm] = wt(.03, .02); mesh(new THREE.BoxGeometry(80, 30, 50), new THREE.MeshStandardMaterial({ color: 0xd7a86e, map: wm, roughness: .8 }), 0, 15, 0, g); const r = mesh(new THREE.CylinderGeometry(30, 30, 82, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x2e7d32, .7), 0, 36, 0, g); r.scale.set(1, .45, 1); mesh(new THREE.CylinderGeometry(3, 3, 30, 10), std(0x9e9e9e, .4, .6), 30, 45, 10, g); },
   rampe: g => { mesh(new THREE.BoxGeometry(80, 10, 40), std(0x9e9e9e, .9), 0, 5, 0, g); for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(2, 30, 2), std(0x37474f, .4, .6), -36 + i * 24, 25, -18, g); mesh(new THREE.BoxGeometry(80, 3, 4), std(0xffb300, .5, .3), 0, 40, -18, g); },
   baumschule: g => { mesh(new THREE.BoxGeometry(70, 22, 40), new THREE.MeshPhysicalMaterial({ color: 0xe0f7fa, transparent: true, opacity: .35, roughness: .05, metalness: 0 }), 0, 11, 0, g, false); const r = mesh(new THREE.CylinderGeometry(24, 24, 72, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xe0f7fa, transparent: true, opacity: .35, roughness: .05 }), 0, 28, 0, g, false); r.scale.set(1, .45, 1); for (let i = 0; i < 12; i++) { mesh(new THREE.CylinderGeometry(1.5, 1.2, 3, 8), std(0x795548), -28 + (i % 6) * 11, 1.5, -10 + Math.floor(i / 6) * 20, g); mesh(cone(3, 7), std(0x43a047, .8), -28 + (i % 6) * 11, 3, -10 + Math.floor(i / 6) * 20, g); } },
-  schreiner: g => { const [wm] = tc(woodTex(), .03, .02); mesh(new THREE.BoxGeometry(70, 28, 46), new THREE.MeshStandardMaterial({ color: 0xa1887f, map: wm, roughness: .8 }), 0, 14, 0, g); const r = mesh(new THREE.CylinderGeometry(28, 28, 72, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x4e342e, .7), 0, 34, 0, g); r.scale.set(1, .5, 1); for (let i = 0; i < 3; i++) { const c = new THREE.Group(); c.position.set(-20 + i * 20, 0, -28); g.add(c); mesh(new THREE.BoxGeometry(7, 1.2, 7), std(0x8d5a2b), 0, 5, 0, c); mesh(new THREE.BoxGeometry(7, 8, 1.2), std(0x8d5a2b), 0, 9, 3, c); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) mesh(new THREE.BoxGeometry(1, 5, 1), std(0x6d4c41), x, 2.5, z, c); } },
+  schreiner: g => { const [wm] = wt(.03, .02); mesh(new THREE.BoxGeometry(70, 28, 46), new THREE.MeshStandardMaterial({ color: 0xa1887f, map: wm, roughness: .8 }), 0, 14, 0, g); const r = mesh(new THREE.CylinderGeometry(28, 28, 72, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), std(0x4e342e, .7), 0, 34, 0, g); r.scale.set(1, .5, 1); for (let i = 0; i < 3; i++) { const c = new THREE.Group(); c.position.set(-20 + i * 20, 0, -28); g.add(c); mesh(new THREE.BoxGeometry(7, 1.2, 7), std(0x8d5a2b), 0, 5, 0, c); mesh(new THREE.BoxGeometry(7, 8, 1.2), std(0x8d5a2b), 0, 9, 3, c); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) mesh(new THREE.BoxGeometry(1, 5, 1), std(0x6d4c41), x, 2.5, z, c); } },
   feuerwehr: g => { mesh(new THREE.BoxGeometry(70, 26, 44), std(0xc62828, .6), 0, 13, 0, g); mesh(new THREE.BoxGeometry(74, 3, 48), std(0xeceff1, .5), 0, 27, 0, g); mesh(new THREE.BoxGeometry(12, 40, 12), std(0xc62828, .6), 30, 20, 14, g); for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(26, 20, 1), std(0xeceff1, .4, .5), sx * 16, 10, -22.6, g); const tr = new THREE.Group(); tr.position.set(0, 0, -36); g.add(tr); mesh(new THREE.BoxGeometry(14, 10, 30), std(0xd50000, .4, .3), 0, 7, 0, tr); for (const [x, z] of [[-7, -9], [7, -9], [-7, 9], [7, 9]]) mesh(new THREE.CylinderGeometry(3, 3, 2, 12).rotateZ(Math.PI / 2), std(0x212121), x, 3, z, tr); },
   papier: g => { mesh(new THREE.BoxGeometry(80, 30, 50), std(0xeceff1, .6), 0, 15, 0, g); mesh(new THREE.CylinderGeometry(5, 6, 70, 14), std(0x9e9e9e, .5, .4), 30, 35, 15, g); for (let i = 0; i < 4; i++) mesh(new THREE.CylinderGeometry(4, 4, 12, 16).rotateZ(Math.PI / 2), std(0xfafafa, .7), -30 + i * 11, 4, -30, g); },
   pellet: g => { for (let i = 0; i < 3; i++) { mesh(new THREE.CylinderGeometry(9, 9, 40, 18), std(0xb0bec5, .35, .7), -22 + i * 22, 20, 0, g); mesh(new THREE.ConeGeometry(9, 8, 18), std(0x90a4ae, .35, .7), -22 + i * 22, 44, 0, g); } mesh(new THREE.BoxGeometry(70, 12, 18), std(0xff7043, .6), 0, 6, -22, g); }
@@ -230,12 +260,14 @@ function makeCharacter(isPlayer, cols = { shirt: "#c62828", shirt2: "#1a1a1a", p
 }
 export function setOutfit(o) {
   const key = o.id; if (key === outfitKey) return; outfitKey = key;
+  if (realPl) setWorkerOutfit(realPl, o.id);
   const p = playerParts; p.mats.shirt.map = plaidTex(o.shirt, o.shirt2); p.mats.shirt.needsUpdate = true; p.mats.pants.color.set(o.pants); p.mats.helm.color.set(o.helm);
 }
 let toolTier = -1;
 export function setTool(tier) {
   if (tier === toolTier) return; toolTier = tier; while (toolHolder.children.length) toolHolder.remove(toolHolder.children[0]);
   const wood = std(0x8d6e63, .7), steel = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: .25, metalness: .9 }), t = new THREE.Group(); toolHolder.add(t);
+  if (realPl) { if (tier === 0) { const ax = axeModel(); if (ax) { t.rotation.set(0, 0, -Math.PI / 2); t.add(ax); return; } } t.rotation.set(0, -Math.PI / 2, 0); t.scale.setScalar(1.35); }
   if (tier === 0) { mesh(new THREE.CylinderGeometry(.4, .45, 10, 8), wood, 0, 3, -1, t).rotation.x = Math.PI / 2 - .3; const b = mesh(new THREE.BoxGeometry(.6, 3.6, 3), steel, 0, 4.2, -5.6, t); b.rotation.x = -.3; }
   else if (tier === 1) { const f = std(0xff6f00, .5); mesh(new THREE.BoxGeometry(.5, .5, 11), f, 0, 0, -5, t); mesh(new THREE.BoxGeometry(.5, 4, .5), f, 0, -2, -10.3, t); mesh(new THREE.BoxGeometry(.2, 1.4, 10), steel, 0, -3.6, -5, t); }
   else { const col = tier === 2 ? 0xff6f00 : tier === 3 ? 0x212121 : 0x00bcd4; mesh(new THREE.BoxGeometry(2.6, 3, 5), std(col, .45, .2), 0, 0, -1.5, t); mesh(new THREE.BoxGeometry(.5, 1.6, tier >= 3 ? 12 : 9), tier === 4 ? new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 2 }) : steel, 0, 0, -9.5, t); }
@@ -270,13 +302,13 @@ export function setVehicle(id) {
 // ---------- Effekte ----------
 function radial(inner, outer, n = 64) { const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, n, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function buildFx() {
-  const [bm] = tc(barkTex(false), .5, 1);
+  const [bm] = pk("bark_brown_02", 1, .5) || tc(barkTex(false), .5, 1);
   const logGeo = new THREE.CylinderGeometry(2, 2, 14, 12).rotateZ(Math.PI / 2);
   const logMats = () => [new THREE.MeshStandardMaterial({ map: bm, roughness: .9 }), new THREE.MeshStandardMaterial({ map: ringsTex("#e8c28a"), roughness: .8 }), new THREE.MeshStandardMaterial({ map: ringsTex("#e8c28a"), roughness: .8 })];
   logMesh = new THREE.InstancedMesh(logGeo, logMats(), 300); logMesh.castShadow = true; logMesh.count = 0; logMesh.frustumCulled = false; logMesh.setColorAt(0, tmpC.set(1, 1, 1)); scene.add(logMesh);
   flyMesh = new THREE.InstancedMesh(logGeo, logMats(), 60); flyMesh.castShadow = true; flyMesh.count = 0; flyMesh.frustumCulled = false; flyMesh.setColorAt(0, tmpC.set(1, 1, 1)); scene.add(flyMesh);
   pileMesh = new THREE.InstancedMesh(logGeo, logMats(), 160); pileMesh.castShadow = true; pileMesh.count = 0; pileMesh.frustumCulled = false; pileMesh.setColorAt(0, tmpC.set(1, 1, 1)); scene.add(pileMesh);
-  const [wm] = tc(woodTex(), .05, .2); boardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(30, 1.6, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, map: wm, roughness: .7 }), 160); boardMesh.castShadow = true; boardMesh.count = 0; boardMesh.frustumCulled = false; boardMesh.setColorAt(0, tmpC.set(1, 1, 1)); scene.add(boardMesh);
+  const [wm] = wt(.05, .2); boardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(30, 1.6, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, map: wm, roughness: .7 }), 160); boardMesh.castShadow = true; boardMesh.count = 0; boardMesh.frustumCulled = false; boardMesh.setColorAt(0, tmpC.set(1, 1, 1)); scene.add(boardMesh);
   cashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 2.2, 5), new THREE.MeshStandardMaterial({ map: cashTex(), roughness: .7 }), 60); cashMesh.castShadow = true; cashMesh.count = 0; cashMesh.frustumCulled = false; scene.add(cashMesh);
   chipMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, .4, .8), std(0xd7a86e, .8), 300); chipMesh.frustumCulled = false; for (let i = 0; i < 300; i++) { chipMesh.setMatrixAt(i, ZERO); chipData.push({ on: false }); } scene.add(chipMesh);
   const mkPts = (n, size, blend = THREE.AdditiveBlending) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3).fill(-9999), 3)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: radial("rgba(255,255,255,1)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: blend })); p.frustumCulled = false; scene.add(p); return p; };
@@ -351,7 +383,8 @@ export function render(st) {
   else { P.armR.rotation.x = moving ? -Math.sin(ph) * .6 : 0; P.armL.rotation.x = moving ? Math.sin(ph) * .6 : 0; }
   toolHolder.visible = walking && !(vehModel && vehModel.userData.walk && chop <= 0);
   P.torso.position.y = 9.5 + (moving ? Math.abs(Math.sin(ph)) * .4 : 0);
-  ghost.visible = !pl.fly;
+  ghost.visible = !pl.fly && !realPl;
+  if (realPl) { realPl.visible = true; animWorker(realPl, dt, t, sitting ? 0 : (vehModel && vehModel.userData.walk ? Math.max(pl.sp, 0) * .8 : pl.sp), chop > 0 && walking && !(vehModel && vehModel.userData.walk), toolTier >= 2, !!sitting); }
   // Ladung stapeln: zu Fuß in der Kraxe, sonst auf der Ladefläche
   { const cols = vehModel ? vehModel.userData.cap[0] : 1, maxL = vehModel ? vehModel.userData.cap[2] : 16, show = Math.min(60, cargo.length, cols * maxL), len = vehModel ? (vehModel.userData.fly ? 14 : 10) : 7;
     for (let i = 0; i < show; i++) { const tp = cargo[Math.floor(i * cargo.length / Math.max(show, 1))];
@@ -375,14 +408,14 @@ export function render(st) {
     const sway = Math.sin(t * (1.2 + wind) + tr.x * .05 + tr.y * .03) * (.012 + wind * .04), hit = tr.hit > 0 ? (Math.random() - .5) * .06 : 0;
     tmpQ.setFromEuler(tmpE.set(sway + hit, tr.rot, sway * .7 - hit));
     const h = st2.trunk[1] * s, r = st2.trunk[0] * s * (zone.big ? 1 : 1);
-    tmpM.compose(tmpV.set(tr.x, 0, tr.y), tmpQ, tmpS.set(r, h, r)); parts[0].mesh.setMatrixAt(i, tmpM);
+    tmpM.compose(tmpV.set(tr.x, 0, tr.y), tmpQ, st2.real ? tmpS.set(s, s, s) : tmpS.set(r, h, r)); parts[0].mesh.setMatrixAt(i, tmpM);
     if (tr.beetle) parts[0].mesh.setColorAt(i, tmpC.set("#8d6e63")); else parts[0].mesh.setColorAt(i, tmpC.set(st2.col));
     // Kronen (vor der Figur halb durchsichtig)
     const near = !pl.fly && Math.abs(tr.x - pl.x) < 34 && tr.y - pl.y > -6 && tr.y - pl.y < 60;
     for (let k = 1; k < parts.length; k++) {
       const o = parts[k].off; tmpV.set(o[0] * s, o[1] * s, o[2] * s).applyQuaternion(tmpQ); tmpV.x += tr.x; tmpV.z += tr.y;
       tmpM.compose(tmpV, tmpQ, tmpS.set(s, s, s));
-      const col = tr.fire > 0 ? "#3e2723" : tr.beetle ? "#a1887f" : zone.leaf[tr.ci];
+      const col = tr.fire > 0 ? "#3e2723" : tr.beetle ? "#a1887f" : zone.leafTint(zone.leaf[tr.ci]).getStyle();
       if (near && gIdx[k - 1] < 40) { parts[k].mesh.setMatrixAt(i, ZERO); const gm = ghosts[k - 1]; gm.setMatrixAt(gIdx[k - 1], tmpM); gm.setColorAt(gIdx[k - 1], tmpC.set(col)); gIdx[k - 1]++; }
       else { parts[k].mesh.setMatrixAt(i, tmpM); parts[k].mesh.setColorAt(i, tmpC.set(col)); }
     }
@@ -411,14 +444,16 @@ export function render(st) {
   millSaw.rotation.x += dt * (pile.length ? 25 : 2);
   if (pile.length && Math.random() < .4) fxDust(MILL.x + 30, MILL.y - 5, 14, 2);
   // Waldarbeiter
+  while (workerModels.length < workers.length && PAK.ok) { const m = makeWorker("neon"); const ax = axeModel(); if (ax) { const h = new THREE.Group(); h.rotation.set(0, 0, -Math.PI / 2); h.add(ax); m.userData.holder.add(h); } const lg = new THREE.Group(); lg.position.set(0, 16, 4); m.add(lg); mesh(new THREE.CylinderGeometry(1.5, 1.5, 9, 10).rotateZ(Math.PI / 2), logMesh.material, 0, 0, 0, lg); m.userData.lg = lg; m.userData.real = true; scene.add(m); workerModels.push(m); }
   while (workerModels.length < workers.length) { const m = makeCharacter(false, { shirt: "#ff6d00", shirt2: "#ffea00", pants: "#37474f", helm: "#ffeb3b" }); const ax = new THREE.Group(); ax.position.set(0, -5.4, 0); m.userData.p.armR.add(ax); mesh(new THREE.CylinderGeometry(.4, .45, 10, 8), std(0x8d6e63), 0, 3, -1, ax).rotation.x = Math.PI / 2 - .3; mesh(new THREE.BoxGeometry(.6, 3.6, 3), std(0xcfd8dc, .25, .9), 0, 4.2, -5.6, ax); const lg = new THREE.Group(); lg.position.set(0, 13, 3); m.add(lg); mesh(new THREE.CylinderGeometry(1.5, 1.5, 9, 8).rotateZ(Math.PI / 2), std(0x8d5a2b), 0, 0, 0, lg); m.userData.lg = lg; scene.add(m); workerModels.push(m); }
   while (workerModels.length > workers.length) scene.remove(workerModels.pop());
   workerModels.forEach((m, i) => { const w = workers[i], p = m.userData.p; m.position.set(w.x, 0, w.y); m.rotation.y = -w.a; const mv = w.st !== "chop" && w.st !== "wait", ph2 = t * 9 + i;
+    if (m.userData.real) { animWorker(m, dt, t + i * .37, mv ? 45 : 0, w.st === "chop", false, false); m.userData.lg.visible = w.carry.length > 0; return; }
     p.legL.rotation.x = mv ? Math.sin(ph2) * .7 : 0; p.legR.rotation.x = mv ? -Math.sin(ph2) * .7 : 0; p.armR.rotation.x = w.st === "chop" ? -1.6 + Math.sin(t * 12 + i) * 1.1 : mv ? -Math.sin(ph2) * .5 : 0; m.userData.lg.visible = w.carry.length > 0; });
   // Tiere
   const seen = new Set();
-  for (const an of animals) { let m = animalModels.get(an); if (!m) { m = makeAnimal(an.type); scene.add(m); animalModels.set(an, m); } seen.add(an);
-    m.position.set(an.x, 0, an.y); m.rotation.y = -an.a; const mv = an.sp > 2; m.userData.legs.forEach((l, k) => l.rotation.x = mv ? Math.sin(t * 12 + k * Math.PI) * .6 : 0); if (m.userData.head) m.userData.head.rotation.x = an.graze ? .6 : 0; }
+  for (const an of animals) { let m = animalModels.get(an); if (!m) { m = (an.type === "hase" && makeFox()) || makeAnimal(an.type); scene.add(m); animalModels.set(an, m); } seen.add(an);
+    m.position.set(an.x, 0, an.y); m.rotation.y = -an.a; const mv = an.sp > 2; if (m.userData.mixer) { animFox(m, dt, an.sp); continue; } m.userData.legs.forEach((l, k) => l.rotation.x = mv ? Math.sin(t * 12 + k * Math.PI) * .6 : 0); if (m.userData.head) m.userData.head.rotation.x = an.graze ? .6 : 0; }
   animalModels.forEach((m, an) => { if (!seen.has(an)) { scene.remove(m); animalModels.delete(an); } });
   // Feuer
   let fi = 0; for (const tr of burning) { for (let k = 0; k < 3 && fi < fires.length; k++, fi++) { const s = fires[fi]; s.visible = true; const fl = .7 + Math.random() * .6; s.position.set(tr.x + (Math.random() - .5) * 10, 15 + k * 10 + Math.random() * 5, tr.y + (Math.random() - .5) * 10); s.scale.set(16 * fl, 22 * fl, 1); } if (Math.random() < .3) fxSmoke(tr.x, tr.y, 40, 18); }
@@ -427,6 +462,7 @@ export function render(st) {
   truck.visible = truckSt.st !== "weg"; if (truck.visible) { truck.position.set(truckSt.x, 0, 1760); const L = truck.userData.load; L.count = Math.min(30, Math.round(30 * truckSt.loaded / Math.max(1, truckSt.need))); for (let i = 0; i < L.count; i++) { tmpM.compose(tmpV.set((i % 3 - 1) * 4.4, 9.5 + Math.floor(i / 3) * 1.4 * 0 + Math.floor(i / 9) * 4.2, -6 + (Math.floor(i / 3) % 3) * 14), tmpQ.setFromEuler(tmpE.set(0, Math.PI / 2, 0)), tmpS.set(1.6, 1, 1)); L.setMatrixAt(i, tmpM); L.setColorAt(i, tmpC.set(ITEMS[zone.wood].col)); } L.instanceMatrix.needsUpdate = true; if (L.instanceColor) L.instanceColor.needsUpdate = true; }
   // Glühwürmchen in der Nacht
   flies.visible = night > .5; if (flies.visible) { const pos = flies.geometry.attributes.position.array, c = flies.geometry.attributes.color.array; flies.userData.d.forEach((d, i) => { pos[i * 3] = d.x + Math.sin(t * .5 + d.ph) * 15; pos[i * 3 + 1] = d.h + Math.sin(t + d.ph) * 3; pos[i * 3 + 2] = d.y + Math.cos(t * .4 + d.ph) * 15; const b = (Math.sin(t * 3 + d.ph) * .5 + .5) * night; c[i * 3] = b; c[i * 3 + 1] = b; c[i * 3 + 2] = b * .3; }); flies.geometry.attributes.position.needsUpdate = flies.geometry.attributes.color.needsUpdate = true; }
+  if (birds) { birds.forEach(b => b.m.visible = night < .6 && !rain); stepBirds(birds, dt, t); }
   stepParticles(dt, t);
   renderer.render(scene, camera);
 }

@@ -527,6 +527,7 @@ window.addEventListener("resize", resize);
 window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } if ($("captain").classList.contains("on")) { $("captain").classList.remove("on"); return true; } return false; };
 
 // ================== Start & Hauptschleife ==================
+{ const lb = $("loadBar"), lt = $("loadTxt"); await R3.loadPak(f => { if (lb) lb.style.width = Math.round(f * 100) + "%"; if (lt) lt.textContent = "Grafik-Paket wird geladen … " + Math.round(f * 100) + " %"; }); const ls = $("loading"); if (ls) ls.remove(); }
 R3.init($("gl"), S.gfx); resize(); R3.setZoom(S.zoom || 1); R3.setCamMode(S.cam || "standard");
 R3.setOutfit(outfit()); R3.setTool(S.tool); R3.setVehicle(S.veh); R3.buildBuildings(S.bld);
 buildZone(); checkDaily(); offline();
@@ -548,4 +549,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.G = { get S() { return S; }, testAction, travel, pl, trees: () => trees, items: () => items, showUpgrades, showTools, showVehicles, showBuildings, showZones, showQuests, showSettings, openMission, truck };
+window.G = { R3, get S() { return S; }, testAction, travel, pl, trees: () => trees, items: () => items, showUpgrades, showTools, showVehicles, showBuildings, showZones, showQuests, showSettings, openMission, truck };
