@@ -9,7 +9,7 @@ const C = c => new THREE.Color(c);
 const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const QUAL = { ultra: { pr: 3, sh: 4096 }, hoch: { pr: 2, sh: 2048 }, mittel: { pr: 1.25, sh: 1024 } };
 const VIEW_W = 250, FOV = 34, PITCH = 58 * Math.PI / 180;
-let viewScale = 1, shipModel = null, lastShipKey = "", heliMesh = null, cargoMesh = null, pileMesh = null, cashMesh = null, bulbs = [], flag = null;
+let zoom = 1, viewScale = 1, shipModel = null, lastShipKey = "", heliMesh = null, cargoMesh = null, pileMesh = null, cashMesh = null, bulbs = [], flag = null;
 
 let renderer, scene, camera, pmrem, sun, hemi, headLight, dockLights = [], lhSpot, lhBeam;
 let quality = "ultra", W = 1, H = 1, camDist = 1400;
@@ -53,10 +53,14 @@ export function setQuality(q) {
 export function resize(w, h) {
   W = w; H = h; if (!renderer) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  const visH = VIEW_W * viewScale / Math.min(camera.aspect, .9);
-  camDist = Math.max(420, visH / (2 * Math.tan(FOV / 2 * Math.PI / 180)));
+  const visH = VIEW_W * viewScale * zoom / Math.min(camera.aspect, .9);
+  camDist = Math.max(160, visH / (2 * Math.tan(FOV / 2 * Math.PI / 180)));
   camera.far = camDist * 4; camera.updateProjectionMatrix();
+  // Schattenbereich passt sich dem Zoom an (nah = besonders scharf)
+  const e = 440 * Math.max(.6, zoom * viewScale * .95), c = sun.shadow.camera;
+  if (Math.abs(c.right - e) > 1) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
 }
+export function setZoom(z) { if (Math.abs(z - zoom) < .001) return; zoom = z; resize(W, H); }
 
 // ---------- Texturen ----------
 function waterNormalTex() {
@@ -519,7 +523,7 @@ export function render(st) {
   const { t, dt, ship: sh, blocks, items, flyers, drones, animals, night, turbo, storage, cargoFill, autopilot } = st;
   timeU.value = t;
   // Kamera folgt dem Schiff (sanft)
-  const vw = VIEW_W * viewScale, tx = THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
+  const vw = VIEW_W * viewScale * Math.min(zoom, 1.6), tx = THREE.MathUtils.clamp(sh.x, vw * .42, WW - vw * .42), tz = THREE.MathUtils.clamp(sh.y - 25 * viewScale, 120, WH - 200);
   camT.x += (tx - camT.x) * Math.min(1, dt * 4); camT.z += (tz - camT.z) * Math.min(1, dt * 4);
   const shake = sh.shake > 0 ? (Math.random() - .5) * 3 : 0;
   camera.position.set(camT.x + shake, Math.sin(PITCH) * camDist, camT.z + Math.cos(PITCH) * camDist + shake);

@@ -50,6 +50,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06243a;font-family:sy
 #btnAuto{bottom:calc(env(safe-area-inset-bottom) + 170px);background:#37474f;display:none;font-size:24px}
 #btnAuto.on{background:linear-gradient(#26a69a,#00695c)}
 @keyframes pulse{to{transform:scale(1.08)}}
+#zoomBox{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);display:flex;flex-direction:column;gap:6px}
+#zoomBox button{width:40px;height:40px;border-radius:12px;border:1px solid rgba(160,220,255,.35);background:rgba(4,22,40,.72);color:#fff;font-size:24px;font-weight:800;padding:0;line-height:1}
 #dayIcon{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 98px);font-size:20px;pointer-events:none}
 input{user-select:text;-webkit-user-select:text;font-size:16px;padding:10px;border-radius:10px;border:1px solid #81d4fa;background:#0a243c;color:#fff;width:100%}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
@@ -86,6 +88,7 @@ h3{font-size:14px;margin:14px 2px 8px;opacity:.85}
 <div id="testTag">TEST-VERSION</div>
 <button class="fab" id="btnTurbo">⚡</button>
 <button class="fab" id="btnAuto">🧭</button>
+<div id="zoomBox"><button id="zIn">+</button><button id="zOut">−</button></div>
 <div id="nav">
   <button id="btnUp"><span>⬆️</span>Ausbau</button>
   <button id="btnShip"><span>🚢</span>Werft</button>

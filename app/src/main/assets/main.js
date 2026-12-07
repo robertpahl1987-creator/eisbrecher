@@ -17,7 +17,7 @@ const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t 
 function freshSave() {
   return { money: 0, stars: 0, zone: 0, unlocked: ZONES.map((z, i) => i === 0), lv: { bug: 0, motor: 0, cargo: 0, magnet: 0, fabrik: 0, wert: 0, drohnen: 0 },
     skin: "rot", skins: ["rot"], cargo: [], storage: [], boss: false, saved: Date.now(), sound: true, music: true, vib: true, gfx: "ultra", total: 0, rescued: 0, broken: 0, helpSeen: false,
-    bld: {}, crew: {}, shipCls: 0, ships: [0], acc: {}, auto: false, daily: null, album: {}, albumDone: [], lbName: "", lbId: "", lbSecret: "", dayOffset: 0 };
+    bld: {}, crew: {}, shipCls: 0, ships: [0], acc: {}, auto: false, daily: null, album: {}, albumDone: [], lbName: "", lbId: "", lbSecret: "", dayOffset: 0, zoom: 1 };
 }
 let S = freshSave();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(freshSave(), JSON.parse(raw)); } catch (e) {}
@@ -561,8 +561,17 @@ function hud(night) {
 }
 
 // ================== Eingabe ==================
-ov.addEventListener("pointerdown", e => { initAudio(); if (joy.on) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (_) {} if (!S.helpSeen) { S.helpSeen = true; helpT = 2.5; } });
-ov.addEventListener("pointermove", e => { if (joy.on && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
+// Zoom: zwei Finger auseinander/zusammen, Mausrad oder die Knöpfe + / −
+const ZMIN = .5, ZMAX = 2.6, pts = new Map(); let pinch = null;
+function setZoom(z) { S.zoom = clamp(z, ZMIN, ZMAX); R3.setZoom(S.zoom); }
+ov.addEventListener("pointerdown", e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: S.zoom }; joy.on = false; } }, true);
+ov.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()]; setZoom(pinch.z * pinch.d / (Math.hypot(a.x - b.x, a.y - b.y) || 1)); } }, true);
+const endPt = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+ov.addEventListener("pointerup", endPt, true); ov.addEventListener("pointercancel", endPt, true);
+ov.addEventListener("wheel", e => { e.preventDefault(); setZoom(S.zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+$("zIn").onclick = () => setZoom(S.zoom / 1.25); $("zOut").onclick = () => setZoom(S.zoom * 1.25);
+ov.addEventListener("pointerdown", e => { initAudio(); if (joy.on || pinch) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (_) {} if (!S.helpSeen) { S.helpSeen = true; helpT = 2.5; } });
+ov.addEventListener("pointermove", e => { if (joy.on && !pinch && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
 const endJoy = e => { if (e.pointerId === joy.id) joy.on = false; };
 ov.addEventListener("pointerup", endJoy); ov.addEventListener("pointercancel", endJoy);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else { offline(); last = performance.now(); } });
@@ -571,7 +580,7 @@ window.closeTopSheet = () => { if (openPanel) { closeSheet(); return true; } ret
 
 // ================== Start & Hauptschleife ==================
 R3.init($("gl"), S.gfx);
-resize();
+resize(); R3.setZoom(S.zoom || 1);
 R3.setShip(S.shipCls, S.acc); R3.setSkin(skin());
 R3.buildStation(S.bld, dockR());
 buildZone(); checkDaily(); offline();
