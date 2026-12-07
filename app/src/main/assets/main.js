@@ -3,7 +3,7 @@ import { fmt, N, T, WORLD, HQ_TILE, GOODS, FOOD, BDEF, BUILD_ORDER, BUILD_TIME, 
 import { initLife, drawRoads, syncCarts, syncKids, updateLife } from "./life.js";
 import { makeMap, MAPS, MAP_ORDER, GRASS, WATER, MOUNT, rng } from "./mapgen.js";
 import * as R from "./scene3d.js";
-import { initAudio, snd, setOpts, updateAmbient, setMood, speak } from "./audio.js";
+import { initAudio, snd, setOpts, updateAmbient, setMood, speak, loadSamples, ambience } from "./audio.js";
 
 const AND = (typeof Android !== "undefined") ? Android : null;
 const IS_TEST = (AND && AND.isTest && String(AND.isTest()) === "true") || /[?&]test=1/.test(location.search);
@@ -161,7 +161,7 @@ function updateBuilder(p, dt) {
   if (!walk(p, tx, tz, dt, 40)) { p.work = false; return; }
   p.a = Math.atan2(cx - p.x, cz - p.z) + Math.PI;
   const have = Object.values(b.got).reduce((a, c) => a + c, 0);
-  if (have > b.used) { p.work = true; b.wt += dt * speedMul(); if (Math.random() < dt * 2) maybeSnd("chop", cx, cz); if (b.wt >= BUILD_TIME) { b.wt = 0; b.used++; R.syncBuilding({ ...b, prog: progOf(b) }); if (b.used >= total(BDEF[b.type])) finishBuilding(b, p); } }
+  if (have > b.used) { p.work = true; b.wt += dt * speedMul(); if (Math.random() < dt * 2) maybeSnd("hammer", cx, cz); if (b.wt >= BUILD_TIME) { b.wt = 0; b.used++; R.syncBuilding({ ...b, prog: progOf(b) }); if (b.used >= total(BDEF[b.type])) finishBuilding(b, p); } }
   else p.work = false;
 }
 function finishBuilding(b, p) {
@@ -294,7 +294,7 @@ function trainSoldier(b) {
 }
 function attack() { const sol = P.filter(p => p.job === "soldier"); if (!sol.length) return toast("⛔ Keine Soldaten", 1.5); sol.forEach(p => p.order = "attack"); toast("⚔️ " + sol.length + " Soldaten ziehen zur Raubritter-Burg!", 2.5); say("Zum Angriff!"); }
 function spawnFoes(n, raid) { const [x, z] = burgPos(); for (let i = 0; i < n; i++) foes.push({ id: fid++, x: x + rnd(-20, 20), z: z + rnd(-5, 25), a: 0, sp: 0, hp: 8 + E.lvl * 2, raid, tgt: null }); }
-function fight(a, b, dt, dmg) { b.hp -= dmg * dt; a.work = true; a.a = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI; if (Math.random() < dt * 1.5) maybeSnd("crunch", a.x, a.z); }
+function fight(a, b, dt, dmg) { b.hp -= dmg * dt; a.work = true; a.a = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI; if (Math.random() < dt * 1.5) maybeSnd("swing", a.x, a.z); }
 function updateMilitary(dt) {
   if (!E) return;
   // Raubritter-Überfälle ab 15 Siedlern
@@ -463,8 +463,8 @@ async function showLb() {
 }
 
 // ================== Eingabe: verschieben, zoomen, drehen, antippen ==================
-const ov = $("ov"), pts = new Map(); let gesture = null, tapStart = null;
-ov.addEventListener("pointerdown", e => { initAudio(); ov.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) tapStart = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; if (pts.size === 2) { const [a, b] = [...pts.values()]; gesture = { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; tapStart = null; } });
+let samplesLoading = false; const ov = $("ov"), pts = new Map(); let gesture = null, tapStart = null;
+ov.addEventListener("pointerdown", e => { initAudio(); if (!samplesLoading) { samplesLoading = true; loadSamples(); } ov.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) tapStart = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; if (pts.size === 2) { const [a, b] = [...pts.values()]; gesture = { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; tapStart = null; } });
 ov.addEventListener("pointermove", e => {
   if (!pts.has(e.pointerId)) return; const old = pts.get(e.pointerId), nw = { x: e.clientX, y: e.clientY }; pts.set(e.pointerId, nw);
   if (pts.size === 1) { if (tapStart && Math.hypot(nw.x - tapStart.x, nw.y - tapStart.y) > 9) tapStart.moved = true; if (!tapStart || tapStart.moved) R.camPan(nw.x - old.x, nw.y - old.y); }
@@ -553,7 +553,7 @@ function loop(now) {
   syncCarts(C.map(c => ({ id: c.id, x: c.x, z: c.z, a: c.a, sp: c.sp, load: c.load, col: c.g ? parseInt(GOODS[c.g].col.slice(1), 16) : 0 })), dtR);
   syncKids(B.filter(b => b.type === "wohn" && b.done).map(b => { const [x, z] = bCenter(b); return { x, z }; }), dtR, now / 1000, nightLv); updateLife(dtR, now / 1000, seasonIdx(), nightLv);
   R.render({ t: now / 1000, dt: dtR, night: nightLv, rain: rain > 0 && seasonIdx() !== 3, flash });
-  drawOverlay(); updateHud(); updateAmbient(dtR, -1, false, 1 - nightLv, now / 1000); setMood(nightLv > .6 ? "nacht" : "hell");
+  drawOverlay(); updateHud(); updateAmbient(dtR, -1, false, 1 - nightLv, now / 1000); ambience(1 - nightLv, rain > 0); setMood(nightLv > .6 ? "nacht" : "hell");
   if (toastT > 0) { toastT -= dtR; if (toastT <= 0) $("toast").classList.remove("on"); }
   fpsA += dtR; fpsN++; if (fpsA > 1) { $("fps").textContent = Math.round(fpsN / fpsA) + " fps · " + P.length + " Siedler"; fpsA = 0; fpsN = 0; }
 }

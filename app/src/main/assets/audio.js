@@ -60,11 +60,28 @@ function gull() {
   }
 }
 
+// ---------- echte Aufnahmen (CC0) ----------
+const BUF = {}; let loops = null, sampleMusic = false;
+const SMAP = { chop: ["chop1", "chop2"], fall: ["fall1", "fall2"], crunch: ["stone1", "stone2"], hammer: ["hammer1", "hammer2"], coin: ["coin1", "coin2"], buy: ["buy", "wood"], break: ["door"], swing: ["swing1", "swing2", "swing3"], sword: ["sword"], click: ["click"], anvil: ["anvil"], drop: ["drop"], step: ["step0", "step2", "step4", "step6", "step8"] };
+export async function loadSamples() {
+  if (!AC) return; let list = []; try { list = await (await fetch("snd/liste.json")).json(); } catch (e) { return; }
+  await Promise.all(list.map(async n => { try { BUF[n] = await AC.decodeAudioData(await (await fetch("snd/" + n + ".ogg")).arrayBuffer()); } catch (e) {} }));
+  const loop = (n, bus) => { if (!BUF[n]) return null; const s = AC.createBufferSource(); s.buffer = BUF[n]; s.loop = true; const g = AC.createGain(); g.gain.value = 0; s.connect(g); g.connect(bus); s.start(); return g; };
+  loops = { tag: loop("amb_tag", ambBus), wind: loop("amb_wind", ambBus), nacht: loop("amb_nacht", ambBus), mTag: loop("musik_tag", musicBus), mAbend: loop("musik_abend", musicBus) };
+  sampleMusic = !!(loops.mTag || loops.mAbend); if (waveGain) waveGain.gain.value = 0;
+}
+export function ambience(daylight, rain) {
+  if (!loops || !AC) return; const now = AC.currentTime, d = Math.max(0, Math.min(1, daylight));
+  const set = (g, v) => g && g.gain.setTargetAtTime(v, now, 1.5);
+  set(loops.tag, .55 * d); set(loops.wind, .25 + (rain ? .35 : 0)); set(loops.nacht, .35 * (1 - d)); set(loops.mTag, .5 * d); set(loops.mAbend, .45 * (1 - d));
+}
+function playSample(type) { const l = SMAP[type]; if (!l) return false; const n = l[Math.floor(Math.random() * l.length)]; if (!BUF[n]) return false; const s = AC.createBufferSource(); s.buffer = BUF[n]; s.playbackRate.value = .9 + Math.random() * .2; const g = AC.createGain(); g.gain.value = type === "step" ? .25 : .8; s.connect(g); g.connect(sfxBus); s.start(); return true; }
 const last = {};
 export function snd(type) {
   if (!AC || !opts.sound) return;
   const now = AC.currentTime;
-  if (last[type] && now - last[type] < ({ crunch: .09, chop: .28, saw: .12 }[type] || .04)) return; last[type] = now;
+  if (last[type] && now - last[type] < ({ crunch: .09, chop: .28, saw: .12, step: .15, swing: .2 }[type] || .04)) return; last[type] = now;
+  if (playSample(type)) return;
   const o = AC.createGain(); o.connect(sfxBus);
   if (type === "chop") {   // Axtschlag ins Holz
     const b = AC.createOscillator(), bg = AC.createGain(); b.frequency.setValueAtTime(220, now); b.frequency.exponentialRampToValueAtTime(90, now + .08); bg.gain.setValueAtTime(.3, now); bg.gain.exponentialRampToValueAtTime(.001, now + .12); b.connect(bg); bg.connect(sfxBus); b.start(now); b.stop(now + .13);
@@ -116,7 +133,7 @@ export function speak(text) {
 }
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function musicTick() {
-  if (!AC || !opts.music || AC.state !== "running") return;
+  if (!AC || !opts.music || AC.state !== "running" || sampleMusic) return;
   const now = AC.currentTime;
   if (nextNote < now) nextNote = now + .05;
   while (nextNote < now + .3) {
